@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1424">
+<title>用工的边界 · 翻书阅读</title>
+<style>
+:root{
+  --bg:#f3efe5; --paper:#fffdf8; --ink:#1a2434; --muted:#7b7468;
+  --gold:#b08a2e; --gold-light:#d8b45c; --navy:#0b1424; --line:#ddd3c0;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);font-family:"Noto Serif SC","Songti SC","SimSun",serif;color:var(--ink);}
+body{display:flex;flex-direction:column;min-height:100vh;}
+.topbar{
+  position:sticky;top:0;z-index:20;background:rgba(11,20,36,.96);color:#f5f1e8;
+  display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(216,180,92,.35);
+}
+.brand{font-size:14px;font-weight:700;letter-spacing:.08em;}
+.brand small{display:block;font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:9px;color:#b7ae9e;font-weight:400;letter-spacing:.12em;margin-top:2px;}
+.spacer{flex:1;}
+.page-count{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:11px;color:#d8b45c;white-space:nowrap;}
+.icon-btn{
+  border:1px solid rgba(255,255,255,.22);background:transparent;color:#f5f1e8;
+  border-radius:3px;height:32px;padding:0 10px;font-size:12px;cursor:pointer;
+}
+.icon-btn:hover{border-color:var(--gold-light);color:var(--gold-light);}
+.main{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:18px 10px 10px;overflow:hidden;position:relative;
+}
+.book-wrap{
+  width:100%;max-width:1180px;height:calc(100vh - 160px);min-height:420px;
+  display:flex;align-items:center;justify-content:center;
+}
+#book{width:100%;height:100%;}
+.page{background:#fff;border:1px solid #e6ded0;}
+.page img{display:block;width:100%;height:100%;object-fit:contain;background:#fff;}
+.loading{
+  position:fixed;inset:0;background:var(--bg);z-index:100;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;
+  transition:opacity .3s;
+}
+.loading.hide{opacity:0;pointer-events:none;}
+.loading .ring{width:34px;height:34px;border:2px solid #d8cdb8;border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading p{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:12px;color:var(--muted);letter-spacing:.08em;margin:0;}
+.hint{
+  position:fixed;left:50%;bottom:10px;transform:translateX(-50%);
+  font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:10px;color:#8e8577;
+  background:rgba(243,239,229,.84);padding:5px 12px;border-radius:2px;white-space:nowrap;
+}
+@media (max-width:700px){
+  .topbar{padding:9px 12px;}
+  .brand{font-size:12px;}
+  .brand small{font-size:8px;}
+  .main{padding:8px 4px 6px;}
+  .book-wrap{height:calc(100vh - 128px);}
+  .hint{bottom:4px;font-size:9px;}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">《用工的边界》<small>企业劳动人事管理案例汇编</small></div>
+  <div class="spacer"></div>
+  <div class="page-count" id="page-count">1 / 141</div>
+  <button class="icon-btn" onclick="prevPage()">上一页</button>
+  <button class="icon-btn" onclick="nextPage()">下一页</button>
+  <button class="icon-btn" onclick="toggleFullscreen()">全屏</button>
+</div>
+<div class="main">
+  <div class="book-wrap"><div id="book"></div></div>
+</div>
+<div class="hint">左右滑动 / 点击页面两侧翻页</div>
+<div class="loading" id="loading"><div class="ring"></div><p>正在打开《用工的边界》…</p></div>
+<script src="assets/page-flip.browser.js"></script>
+<script>
+const PAGE_COUNT = 141;
+const isMobile = window.innerWidth < 800;
+const bookEl = document.getElementById('book');
+const pageEls = [];
+for (let i = 1; i <= PAGE_COUNT; i++) {
+  const div = document.createElement('div');
+  div.className = 'page';
+  const img = document.createElement('img');
+  img.src = 'pages/page-' + String(i).padStart(3, '0') + '.jpg';
+  img.alt = '第 ' + i + ' 页';
+  img.loading = i <= 3 ? 'eager' : 'lazy';
+  div.appendChild(img);
+  pageEls.push(div);
+}
+bookEl.append(...pageEls);
+
+const pageFlip = new St.PageFlip(bookEl, {
+  width: isMobile ? 350 : 460,
+  height: isMobile ? 495 : 650,
+  size: 'stretch',
+  minWidth: 280,
+  maxWidth: 620,
+  minHeight: 400,
+  maxHeight: 900,
+  showCover: true,
+  usePortrait: isMobile,
+  mobileScrollSupport: false,
+  drawShadow: true,
+  maxShadowOpacity: 0.35,
+  flippingTime: 700,
+  showPageCorners: true,
+});
+window.pageFlip = pageFlip;
+pageFlip.loadFromHTML(document.querySelectorAll('.page'));
+pageFlip.on('flip', (e) => {
+  document.getElementById('page-count').textContent = (e.data + 1) + ' / ' + PAGE_COUNT;
+});
+window.addEventListener('load', () => {
+  setTimeout(() => document.getElementById('loading').classList.add('hide'), 300);
+});
+function nextPage(){ pageFlip.flipNext(); }
+function prevPage(){ pageFlip.flipPrev(); }
+function toggleFullscreen(){
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  } else {
+    document.exitFullscreen && document.exitFullscreen();
+  }
+}
+</script>
+</body>
+</html>

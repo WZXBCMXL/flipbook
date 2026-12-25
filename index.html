@@ -2,130 +2,196 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1424">
-<title>用工的边界 · 翻书阅读</title>
-<style>
-:root{
-  --bg:#f3efe5; --paper:#fffdf8; --ink:#1a2434; --muted:#7b7468;
-  --gold:#b08a2e; --gold-light:#d8b45c; --navy:#0b1424; --line:#ddd3c0;
-}
-*{box-sizing:border-box;}
-html,body{margin:0;padding:0;height:100%;background:var(--bg);font-family:"Noto Serif SC","Songti SC","SimSun",serif;color:var(--ink);}
-body{display:flex;flex-direction:column;min-height:100vh;}
-.topbar{
-  position:sticky;top:0;z-index:20;background:rgba(11,20,36,.96);color:#f5f1e8;
-  display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(216,180,92,.35);
-}
-.brand{font-size:14px;font-weight:700;letter-spacing:.08em;}
-.brand small{display:block;font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:9px;color:#b7ae9e;font-weight:400;letter-spacing:.12em;margin-top:2px;}
-.spacer{flex:1;}
-.page-count{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:11px;color:#d8b45c;white-space:nowrap;}
-.icon-btn{
-  border:1px solid rgba(255,255,255,.22);background:transparent;color:#f5f1e8;
-  border-radius:3px;height:32px;padding:0 10px;font-size:12px;cursor:pointer;
-}
-.icon-btn:hover{border-color:var(--gold-light);color:var(--gold-light);}
-.main{
-  flex:1;display:flex;align-items:center;justify-content:center;
-  padding:18px 10px 10px;overflow:hidden;position:relative;
-}
-.book-wrap{
-  width:100%;max-width:1180px;height:calc(100vh - 160px);min-height:420px;
-  display:flex;align-items:center;justify-content:center;
-}
-#book{width:100%;height:100%;}
-.page{background:#fff;border:1px solid #e6ded0;}
-.page img{display:block;width:100%;height:100%;object-fit:contain;background:#fff;}
-.loading{
-  position:fixed;inset:0;background:var(--bg);z-index:100;
-  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;
-  transition:opacity .3s;
-}
-.loading.hide{opacity:0;pointer-events:none;}
-.loading .ring{width:34px;height:34px;border:2px solid #d8cdb8;border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite;}
-@keyframes spin{to{transform:rotate(360deg);}}
-.loading p{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:12px;color:var(--muted);letter-spacing:.08em;margin:0;}
-.hint{
-  position:fixed;left:50%;bottom:10px;transform:translateX(-50%);
-  font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-size:10px;color:#8e8577;
-  background:rgba(243,239,229,.84);padding:5px 12px;border-radius:2px;white-space:nowrap;
-}
-@media (max-width:700px){
-  .topbar{padding:9px 12px;}
-  .brand{font-size:12px;}
-  .brand small{font-size:8px;}
-  .main{padding:8px 4px 6px;}
-  .book-wrap{height:calc(100vh - 128px);}
-  .hint{bottom:4px;font-size:9px;}
-}
-</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="《用工的边界——企业用工合规实战案例集》在线翻书">
+<meta property="og:type" content="website">
+<meta property="og:title" content="用工的边界 · 在线翻书">
+<meta property="og:description" content="企业用工合规实战案例集：五个真实案件，五编二十四章。">
+<meta property="og:url" content="https://wzxbcmxl.github.io/flipbook/">
+<meta property="og:image" content="https://wzxbcmxl.github.io/flipbook/assets/og-cover.jpg">
+<title>用工的边界 · 在线翻书</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-<div class="topbar">
-  <div class="brand">《用工的边界》<small>企业劳动人事管理案例汇编</small></div>
-  <div class="spacer"></div>
-  <div class="page-count" id="page-count">1 / 141</div>
-  <button class="icon-btn" onclick="prevPage()">上一页</button>
-  <button class="icon-btn" onclick="nextPage()">下一页</button>
-  <button class="icon-btn" onclick="toggleFullscreen()">全屏</button>
-</div>
-<div class="main">
-  <div class="book-wrap"><div id="book"></div></div>
-</div>
-<div class="hint">左右滑动 / 点击页面两侧翻页</div>
-<div class="loading" id="loading"><div class="ring"></div><p>正在打开《用工的边界》…</p></div>
-<script src="assets/page-flip.browser.js"></script>
-<script>
-const PAGE_COUNT = 141;
-const isMobile = window.innerWidth < 800;
-const bookEl = document.getElementById('book');
-const pageEls = [];
-for (let i = 1; i <= PAGE_COUNT; i++) {
-  const div = document.createElement('div');
-  div.className = 'page';
-  const img = document.createElement('img');
-  img.src = 'pages/page-' + String(i).padStart(3, '0') + '.jpg';
-  img.alt = '第 ' + i + ' 页';
-  img.loading = i <= 3 ? 'eager' : 'lazy';
-  div.appendChild(img);
-  pageEls.push(div);
-}
-bookEl.append(...pageEls);
+<svg class="svg-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.8 12 3l9 7.8v9.4a.8.8 0 0 1-.8.8h-5.4v-6.2H9.2V21H3.8a.8.8 0 0 1-.8-.8z"/></symbol>
+  <symbol id="i-toc" viewBox="0 0 24 24"><path d="M4 5.5h16M4 12h16M4 18.5h16"/><circle cx="2.2" cy="5.5" r=".9" fill="currentColor"/><circle cx="2.2" cy="12" r=".9" fill="currentColor"/><circle cx="2.2" cy="18.5" r=".9" fill="currentColor"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7"/><path d="m15.8 15.8 4.5 4.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="m8.3 10.7 7.4-4.1M8.3 13.3l7.4 4.1"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8.5 3H3v5.5M15.5 3H21v5.5M8.5 21H3v-5.5M15.5 21H21v-5.5"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M3 8.5h5.5V3M21 8.5h-5.5V3M3 15.5h5.5V21M21 15.5h-5.5V21"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7"/></symbol>
+  <symbol id="i-first" viewBox="0 0 24 24"><path d="M6 4v16M19 5l-8 7 8 7"/></symbol>
+  <symbol id="i-last" viewBox="0 0 24 24"><path d="M5 5l8 7-8 7M18 4v16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.8 20 12 7.5 19.2z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="M15.5 8.3a5 5 0 0 1 0 7.4M18.2 5.6a9 9 0 0 1 0 12.8"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M4 9h3.5L12 5v14l-4.5-4H4z"/><path d="m16 9 5 6M21 9l-5 6"/></symbol>
+  <symbol id="i-single" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="17" rx="1"/><path d="M9.5 8h5M9.5 11h5"/></symbol>
+  <symbol id="i-double" viewBox="0 0 24 24"><path d="M3.5 4.5h7v15h-7zM13.5 4.5h7v15h-7z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx=".6"/><rect x="13.5" y="3.5" width="7" height="7" rx=".6"/><rect x="3.5" y="13.5" width="7" height="7" rx=".6"/><rect x="13.5" y="13.5" width="7" height="7" rx=".6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h2v2h-2zM19 14h2v2h-2zM14 19h2v2h-2zM17.5 17.5H21V21h-3.5z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1 1-1.1 1.8v.4"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5h6a2.5 2.5 0 0 1 2 2.4v13a2 2 0 0 0-1.7-1H4zM20 4.5h-6a2.5 2.5 0 0 0-2 2.4v13a2 2 0 0 1 1.7-1H20z"/></symbol>
+</svg>
 
-const pageFlip = new St.PageFlip(bookEl, {
-  width: isMobile ? 350 : 460,
-  height: isMobile ? 495 : 650,
-  size: 'stretch',
-  minWidth: 280,
-  maxWidth: 620,
-  minHeight: 400,
-  maxHeight: 900,
-  showCover: true,
-  usePortrait: isMobile,
-  mobileScrollSupport: false,
-  drawShadow: true,
-  maxShadowOpacity: 0.35,
-  flippingTime: 700,
-  showPageCorners: true,
-});
-window.pageFlip = pageFlip;
-pageFlip.loadFromHTML(document.querySelectorAll('.page'));
-pageFlip.on('flip', (e) => {
-  document.getElementById('page-count').textContent = (e.data + 1) + ' / ' + PAGE_COUNT;
-});
-window.addEventListener('load', () => {
-  setTimeout(() => document.getElementById('loading').classList.add('hide'), 300);
-});
-function nextPage(){ pageFlip.flipNext(); }
-function prevPage(){ pageFlip.flipPrev(); }
-function toggleFullscreen(){
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
-  } else {
-    document.exitFullscreen && document.exitFullscreen();
-  }
-}
-</script>
+<div id="app" class="app">
+  <header class="topbar">
+    <button class="brand" id="homeBtn" type="button" aria-label="回到封面" title="回到封面">
+      <span class="brand-seal" aria-hidden="true">用</span>
+      <span class="brand-copy">
+        <strong>用工的边界</strong>
+        <small>企业用工合规实战案例集</small>
+      </span>
+    </button>
+    <div class="top-actions">
+      <button class="tool-button icon-button" id="homeTopBtn" type="button" aria-label="回到封面" title="回到封面">
+        <svg class="icon"><use href="#i-home"></use></svg>
+      </button>
+      <button class="tool-button label-button" id="tocBtn" type="button">
+        <svg class="icon"><use href="#i-toc"></use></svg><span>目录</span>
+      </button>
+      <button class="tool-button label-button" id="searchBtn" type="button">
+        <svg class="icon"><use href="#i-search"></use></svg><span>搜索</span>
+      </button>
+      <button class="tool-button icon-button" id="shareBtn" type="button" aria-label="分享" title="分享">
+        <svg class="icon"><use href="#i-share"></use></svg>
+      </button>
+      <button class="tool-button icon-button" id="fullscreenBtn" type="button" aria-label="全屏" title="全屏">
+        <svg class="icon use-expand"><use href="#i-expand"></use></svg>
+        <svg class="icon use-collapse"><use href="#i-collapse"></use></svg>
+      </button>
+      <button class="tool-button icon-button" id="moreBtnTop" type="button" aria-label="更多" title="更多">
+        <svg class="icon"><use href="#i-more"></use></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="stage-glow" aria-hidden="true"></div>
+    <div class="book-viewport" id="bookViewport">
+      <div class="book" id="book"></div>
+    </div>
+    <button class="edge edge-prev" id="edgePrev" type="button" aria-label="上一页">
+      <svg class="icon"><use href="#i-left"></use></svg>
+    </button>
+    <button class="edge edge-next" id="edgeNext" type="button" aria-label="下一页">
+      <svg class="icon"><use href="#i-right"></use></svg>
+    </button>
+    <div class="reader-hint" id="hint">
+      <span class="hint-dot"></span>左右滑动翻页 · 双击放大 · 点击页面两侧翻页
+    </div>
+  </main>
+
+  <footer class="bottombar">
+    <div class="bar-group bar-zoom">
+      <button class="tool-button icon-button" id="zoomOutBtn" type="button" aria-label="缩小" title="缩小">
+        <svg class="icon"><use href="#i-minus"></use></svg>
+      </button>
+      <button class="zoom-readout" id="zoomResetBtn" type="button" title="点击重置缩放">100%</button>
+      <button class="tool-button icon-button" id="zoomInBtn" type="button" aria-label="放大" title="放大">
+        <svg class="icon"><use href="#i-plus"></use></svg>
+      </button>
+    </div>
+    <div class="bar-group bar-page">
+      <div class="pagebox">
+        <input id="pageInput" type="text" inputmode="numeric" pattern="[0-9]*" value="1" aria-label="当前页码">
+        <span>/ <b id="pageTotal">141</b></span>
+      </div>
+      <div class="slider-wrap">
+        <input id="progress" type="range" min="1" max="141" value="1" step="1" aria-label="阅读进度">
+        <div class="slider-bubble" id="sliderBubble">1</div>
+      </div>
+    </div>
+    <div class="bar-group bar-actions">
+      <button class="tool-button icon-button hide-mobile" id="prevBtn" type="button" aria-label="上一页" title="上一页">
+        <svg class="icon"><use href="#i-left"></use></svg>
+      </button>
+      <button class="tool-button icon-button hide-mobile" id="nextBtn" type="button" aria-label="下一页" title="下一页">
+        <svg class="icon"><use href="#i-right"></use></svg>
+      </button>
+      <button class="tool-button icon-button hide-mobile" id="playBtn" type="button" aria-label="自动翻页" title="自动翻页">
+        <svg class="icon use-play"><use href="#i-play"></use></svg>
+        <svg class="icon use-pause"><use href="#i-pause"></use></svg>
+      </button>
+      <button class="tool-button icon-button hide-mobile" id="soundBtn" type="button" aria-label="翻页音效" title="翻页音效">
+        <svg class="icon use-volume"><use href="#i-volume"></use></svg>
+        <svg class="icon use-muted"><use href="#i-muted"></use></svg>
+      </button>
+      <button class="tool-button icon-button hide-mobile" id="modeBtn" type="button" aria-label="切换单页或双页" title="切换单页/双页">
+        <svg class="icon use-single"><use href="#i-single"></use></svg>
+        <svg class="icon use-double"><use href="#i-double"></use></svg>
+      </button>
+      <button class="tool-button icon-button" id="searchBtn2" type="button" aria-label="搜索" title="搜索">
+        <svg class="icon"><use href="#i-search"></use></svg>
+      </button>
+      <button class="tool-button icon-button" id="moreBtn" type="button" aria-label="更多" title="更多">
+        <svg class="icon"><use href="#i-more"></use></svg>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<div class="panel-backdrop" id="panelBackdrop"></div>
+<aside class="panel" id="panel" aria-hidden="true">
+  <div class="panel-head">
+    <div>
+      <span class="panel-kicker" id="panelKicker">阅读工具</span>
+      <h2 id="panelTitle">目录</h2>
+    </div>
+    <button class="tool-button icon-button" id="panelClose" type="button" aria-label="关闭">
+      <svg class="icon"><use href="#i-close"></use></svg>
+    </button>
+  </div>
+  <div class="panel-body" id="panelBody"></div>
+</aside>
+
+<div class="menu-backdrop" id="menuBackdrop"></div>
+<div class="menu-sheet" id="menuSheet" role="menu" aria-hidden="true">
+  <button class="menu-item" data-action="home" type="button"><svg class="icon"><use href="#i-home"></use></svg><span>回到封面</span></button>
+  <button class="menu-item" data-action="toc" type="button"><svg class="icon"><use href="#i-toc"></use></svg><span>目录</span></button>
+  <button class="menu-item" data-action="thumbs" type="button"><svg class="icon"><use href="#i-grid"></use></svg><span>缩略图</span></button>
+  <button class="menu-item" data-action="mode" type="button"><svg class="icon"><use href="#i-double"></use></svg><span>切换单页/双页</span></button>
+  <button class="menu-item" data-action="resetZoom" type="button"><svg class="icon"><use href="#i-expand"></use></svg><span>重置缩放</span></button>
+  <button class="menu-item" data-action="play" type="button"><svg class="icon"><use href="#i-play"></use></svg><span>自动翻页</span></button>
+  <button class="menu-item" data-action="sound" type="button"><svg class="icon"><use href="#i-volume"></use></svg><span>翻页音效</span></button>
+  <button class="menu-item" data-action="share" type="button"><svg class="icon"><use href="#i-share"></use></svg><span>分享本书</span></button>
+  <button class="menu-item" data-action="fullscreen" type="button"><svg class="icon"><use href="#i-expand"></use></svg><span>全屏阅读</span></button>
+  <button class="menu-item" data-action="first" type="button"><svg class="icon"><use href="#i-first"></use></svg><span>第一页</span></button>
+  <button class="menu-item" data-action="last" type="button"><svg class="icon"><use href="#i-last"></use></svg><span>最后一页</span></button>
+  <button class="menu-item" data-action="help" type="button"><svg class="icon"><use href="#i-help"></use></svg><span>使用说明</span></button>
+</div>
+
+<div class="modal-root" id="modalRoot" aria-hidden="true">
+  <div class="modal-backdrop" id="modalBackdrop"></div>
+  <div class="modal-card" id="modalCard" role="dialog" aria-modal="true"></div>
+</div>
+
+<div class="loading-screen" id="loadingScreen">
+  <div class="loading-inner">
+    <div class="loading-mark">用</div>
+    <div class="loading-title">用工的边界</div>
+    <div class="loading-sub">企业用工合规实战案例集</div>
+    <div class="loading-ring"></div>
+    <p id="loadingText">正在打开电子书…</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div class="noscript">请启用 JavaScript 后阅读《用工的边界》。</div></noscript>
+
+<script src="assets/page-flip.browser.js"></script>
+<script src="assets/qrcode-generator.js"></script>
+<script src="assets/app.js"></script>
 </body>
 </html>

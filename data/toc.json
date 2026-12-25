@@ -1,0 +1,238 @@
+{
+  "book": "employment-boundary",
+  "title": "用工的边界",
+  "subtitle": "企业用工合规实战案例集",
+  "author": "肖燕斌",
+  "publisher": "上海兰迪（天津）律师事务所",
+  "pageCount": 141,
+  "toc": [
+    {
+      "kind": "entry",
+      "label": "导论",
+      "title": "企业的用工风险，几乎都不在法律里",
+      "page": 5
+    },
+    {
+      "kind": "part",
+      "label": "第一编",
+      "title": "招人",
+      "page": 8,
+      "children": [
+        {
+          "kind": "chapter",
+          "num": "01",
+          "title": "灵活用工：不打卡不签合同，为什么还是劳动关系",
+          "page": 9
+        },
+        {
+          "kind": "chapter",
+          "num": "02",
+          "title": "劳动关系认定：法院看的三个要件和五类证据",
+          "page": 14
+        },
+        {
+          "kind": "chapter",
+          "num": "03",
+          "title": "入职一个月：《入职须知》能不能顶劳动合同",
+          "page": 18
+        },
+        {
+          "kind": "chapter",
+          "num": "04",
+          "title": "招聘禁区：把“不生育”写进录用条件，约定无效",
+          "page": 23
+        }
+      ]
+    },
+    {
+      "kind": "part",
+      "label": "第二编",
+      "title": "管人",
+      "page": 28,
+      "children": [
+        {
+          "kind": "chapter",
+          "num": "05",
+          "title": "工资怎么发：转账备注两个字，赔了十几万",
+          "page": 29
+        },
+        {
+          "kind": "chapter",
+          "num": "06",
+          "title": "员工拒领工资：不能成为不付的理由",
+          "page": 33
+        },
+        {
+          "kind": "chapter",
+          "num": "07",
+          "title": "加班费：战场不在有没有加班，在谁掌握证据",
+          "page": 37
+        },
+        {
+          "kind": "chapter",
+          "num": "08",
+          "title": "年休假：春节多放三天，能不能抵年假",
+          "page": 41
+        },
+        {
+          "kind": "chapter",
+          "num": "09",
+          "title": "规章制度：两道门槛，缺一道就不可靠",
+          "page": 45
+        }
+      ]
+    },
+    {
+      "kind": "part",
+      "label": "第三编",
+      "title": "特殊人",
+      "page": 50,
+      "children": [
+        {
+          "kind": "chapter",
+          "num": "10",
+          "title": "三期女职工：辞退时不知道她怀孕，算不算违法",
+          "page": 51
+        },
+        {
+          "kind": "chapter",
+          "num": "11",
+          "title": "继续履行还是赔偿金：她为什么不要一万五要二十万",
+          "page": 56
+        },
+        {
+          "kind": "chapter",
+          "num": "12",
+          "title": "老员工：工龄二十九年，赔偿金不是 2×29",
+          "page": 60
+        },
+        {
+          "kind": "chapter",
+          "num": "13",
+          "title": "待岗：劳动关系存续，工资请求权不一定成立",
+          "page": 65
+        },
+        {
+          "kind": "chapter",
+          "num": "14",
+          "title": "工伤认定：下班路上同等责任，照样是工伤",
+          "page": 69
+        },
+        {
+          "kind": "chapter",
+          "num": "15",
+          "title": "工伤待遇：双赔的边界与两套鉴定标准",
+          "page": 73
+        }
+      ]
+    },
+    {
+      "kind": "part",
+      "label": "第四编",
+      "title": "走人",
+      "page": 78,
+      "children": [
+        {
+          "kind": "chapter",
+          "num": "16",
+          "title": "解除的三道关：理由、依据、程序",
+          "page": 79
+        },
+        {
+          "kind": "chapter",
+          "num": "17",
+          "title": "送达：登报开除为什么不算数",
+          "page": 84
+        },
+        {
+          "kind": "chapter",
+          "num": "18",
+          "title": "解除的经济账：N、N+1、2N 怎么算",
+          "page": 88
+        },
+        {
+          "kind": "chapter",
+          "num": "19",
+          "title": "派遣与外包：出了事，谁担责",
+          "page": 93
+        }
+      ]
+    },
+    {
+      "kind": "part",
+      "label": "第五编",
+      "title": "应对",
+      "page": 98,
+      "children": [
+        {
+          "kind": "chapter",
+          "num": "20",
+          "title": "一裁终局：拿到裁决先看第一行字",
+          "page": 99
+        },
+        {
+          "kind": "chapter",
+          "num": "21",
+          "title": "工伤之后 48 小时：报案、垫付、商业险",
+          "page": 104
+        },
+        {
+          "kind": "chapter",
+          "num": "22",
+          "title": "已垫付费用的抵扣：不是赖账，是避免重复支付",
+          "page": 109
+        },
+        {
+          "kind": "chapter",
+          "num": "23",
+          "title": "和解：八道程序与一份三方协议",
+          "page": 113
+        },
+        {
+          "kind": "chapter",
+          "num": "24",
+          "title": "类案连锁：一个人的案子结了，另外两个人还在",
+          "page": 117
+        }
+      ]
+    },
+    {
+      "kind": "part",
+      "label": "附录",
+      "title": "五份工具",
+      "page": 122,
+      "children": [
+        {
+          "kind": "appendix",
+          "num": "附一",
+          "title": "用工全流程合规自查表",
+          "page": 122
+        },
+        {
+          "kind": "appendix",
+          "num": "附二",
+          "title": "关键文书要件清单",
+          "page": 127
+        },
+        {
+          "kind": "appendix",
+          "num": "附三",
+          "title": "常用计算公式",
+          "page": 131
+        },
+        {
+          "kind": "appendix",
+          "num": "附四",
+          "title": "案件索引",
+          "page": 134
+        },
+        {
+          "kind": "appendix",
+          "num": "附五",
+          "title": "主要法律依据索引",
+          "page": 135
+        }
+      ]
+    }
+  ]
+}

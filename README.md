@@ -1,0 +1,39 @@
+# 用工的边界 · 在线翻书
+
+《用工的边界——企业用工合规实战案例集》的静态在线翻书页面，部署在 GitHub Pages。
+
+## 已实现
+
+- 200 DPI 高清页图（WebP），支持 PC 与手机清晰阅读
+- 单页 / 双页阅读切换，PC 默认双页，手机默认单页
+- 底部进度条拖动翻页、页码输入跳转、首末页
+- 50%–300% 缩放、拖动平移、双指捏合、双击缩放
+- 全书中文关键词搜索：结果列表、上下文摘要、点击跳页并高亮
+- 目录、缩略图、自动翻页、翻页音效、分享（链接 / 二维码）、全屏
+- 键盘方向键、PageUp / PageDown、Home / End、+ / − / 0
+- 自动记住上次阅读页
+
+## 本地预览
+
+```powershell
+python -m http.server 8765 --bind 127.0.0.1
+```
+
+打开 `http://127.0.0.1:8765/`。
+
+## 重新生成页面素材
+
+原始 PDF 放在 `resource/用工的边界(企业劳动人事管理案例汇编).pdf`（`resource/` 已在 `.gitignore` 中排除，不会发布到 GitHub Pages）。
+
+```powershell
+python scripts/build_assets.py
+```
+
+脚本会生成 `pages/*.webp`、`thumbs/*.webp`、`data/search-index.json` 和 `data/toc.json`。依赖 `PyMuPDF`、`Pillow`。
+
+## 部署
+
+推送到 `main` 分支后由 GitHub Pages 自动发布：
+`https://wzxbcmxl.github.io/flipbook/`
+
+如需替换为另一本书，修改 `scripts/build_assets.py` 的 PDF 路径与目录数据，以及 `assets/app.js` 顶部的书名信息即可。

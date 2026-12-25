@@ -12,5 +12,7 @@ _sample.txt
 _test_*.png
 _qa_*.png
 _final_*.png
+_live_*.png
+gcm-diagnose.log
 *.tmp
 

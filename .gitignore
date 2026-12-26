@@ -18,5 +18,6 @@ _cover_*.png
 _flip_*.png
 _after_*.png
 gcm-diagnose.log
+__pycache__/
 *.tmp
 

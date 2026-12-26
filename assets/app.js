@@ -27,6 +27,10 @@
     stage: $("#stage"),
     bookViewport: $("#bookViewport"),
     book: $("#book"),
+    coverView: $("#coverView"),
+    coverPanel: $("#coverPanel"),
+    coverImage: $("#coverImage"),
+    tocBookmark: $("#tocBookmark"),
     edgePrev: $("#edgePrev"),
     edgeNext: $("#edgeNext"),
     hint: $("#hint"),
@@ -63,6 +67,11 @@
     pageEls: [],
     currentPage: 0,
     focusPage: null,
+    coverActive: false,
+    coverAnimating: false,
+    mobileLayout: false,
+    mobileCrops: null,
+    pageLinks: null,
     viewMode: "double",
     zoom: 1,
     panX: 0,
@@ -82,6 +91,12 @@
     clickTimer: null,
     lastTapTime: 0,
     tapMoved: false,
+    wheelAccumulator: 0,
+    wheelLock: false,
+    wheelResetTimer: null,
+    touchStart: null,
+    lastViewportWidth: window.innerWidth,
+    lastViewportHeight: window.innerHeight,
     toastTimer: null,
     pinchStartDistance: 0,
     pinchStartZoom: 1,
@@ -113,11 +128,13 @@
   }
 
   function pagePath(number) {
-    return "pages/page-" + padPage(number) + ".webp";
+    var folder = state.mobileLayout ? "pages-mobile" : "pages";
+    return folder + "/page-" + padPage(number) + ".webp";
   }
 
   function thumbPath(number) {
-    return "thumbs/page-" + padPage(number) + ".webp";
+    var folder = state.mobileLayout ? "thumbs-mobile" : "thumbs";
+    return folder + "/page-" + padPage(number) + ".webp";
   }
 
   function escapeHtml(value) {
@@ -154,6 +171,81 @@
   function hideLoading() {
     if (!refs.loadingScreen) return;
     refs.loadingScreen.classList.add("hide");
+  }
+
+  function canUseCoverOverlay() {
+    return state.viewMode === "double" && !state.mobileLayout;
+  }
+
+  function syncCoverLayout() {
+    if (!state.pageFlip || !refs.coverPanel) return;
+    var rect = state.pageFlip.getBoundsRect();
+    refs.coverPanel.style.width = Math.round(rect.pageWidth) + "px";
+    refs.coverPanel.style.height = Math.round(rect.height) + "px";
+  }
+
+  function showCover(animate) {
+    if (!canUseCoverOverlay()) return false;
+    if (state.zoom > 1) setZoom(1);
+    state.coverActive = true;
+    state.coverAnimating = false;
+    state.focusPage = 0;
+    if (refs.coverImage) refs.coverImage.src = "pages-mobile/page-001.webp";
+    if (state.pageFlip) {
+      try { state.pageFlip.turnToPage(1); } catch (error) {}
+      refs.book.classList.add("cover-behind");
+    }
+    syncCoverLayout();
+    refs.coverView.classList.remove("opening");
+    if (animate) {
+      refs.coverView.classList.add("closing");
+      refs.coverView.classList.add("active");
+      refs.coverView.setAttribute("aria-hidden", "false");
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          refs.coverView.classList.remove("closing");
+        });
+      });
+    } else {
+      refs.coverView.classList.remove("closing");
+      refs.coverView.classList.add("active");
+      refs.coverView.setAttribute("aria-hidden", "false");
+    }
+    updateUI();
+    renderPageLinks();
+    return true;
+  }
+
+  function openCover() {
+    if (!state.coverActive || state.coverAnimating) return;
+    if (state.zoom > 1) setZoom(1);
+    state.coverAnimating = true;
+    playFlipSound();
+    if (state.pageFlip) {
+      try { state.pageFlip.turnToPage(1); } catch (error) {}
+    }
+    refs.coverView.classList.add("opening");
+    refs.book.classList.remove("cover-behind");
+    window.setTimeout(function () {
+      if (!state.coverAnimating) return;
+      refs.coverView.classList.remove("active", "opening", "closing");
+      refs.coverView.setAttribute("aria-hidden", "true");
+      state.coverActive = false;
+      state.coverAnimating = false;
+      state.focusPage = null;
+      state.currentPage = 1;
+      updateUI();
+      renderPageLinks();
+    }, 760);
+  }
+
+  function hideCoverInstant() {
+    if (!state.coverActive && !state.coverAnimating) return;
+    refs.coverView.classList.remove("active", "opening", "closing");
+    refs.coverView.setAttribute("aria-hidden", "true");
+    refs.book.classList.remove("cover-behind");
+    state.coverActive = false;
+    state.coverAnimating = false;
   }
 
   function buildPageElements() {
@@ -254,6 +346,8 @@
     buildPageElements();
 
     var single = state.viewMode === "single";
+    var useCover = canUseCoverOverlay() && startPage === 0;
+    var flipStart = useCover ? 1 : startPage;
     refs.bookViewport.style.maxWidth = single ? "800px" : "";
     if (single) {
       refs.book.style.maxWidth = "";
@@ -272,15 +366,18 @@
       mobileScrollSupport: false,
       drawShadow: true,
       maxShadowOpacity: 0.26,
-      flippingTime: 720,
+      flippingTime: state.mobileLayout ? 480 : 720,
       showPageCorners: true,
       swipeDistance: 22,
       useMouseEvents: true,
       disableFlipByClick: true,
       autoSize: true,
-      startPage: startPage
+      startPage: flipStart
     };
 
+    state.coverActive = useCover;
+    state.coverAnimating = false;
+    state.focusPage = startPage;
     state.pageFlip = new window.St.PageFlip(refs.book, settings);
     window.__pageFlip = state.pageFlip;
     state.pageFlip.loadFromHTML(state.pageEls);
@@ -290,18 +387,31 @@
       state.currentPage = state.pageFlip.getCurrentPageIndex();
       state.focusPage = startPage;
       updateUI();
+      renderPageLinks();
     });
 
-    state.currentPage = startPage;
-    state.focusPage = startPage;
-    preloadAround(startPage);
-    Promise.all([loadPage(startPage), loadPage(Math.min(startPage + 1, BOOK.pageCount - 1))]).then(function () {
+    state.currentPage = flipStart;
+    refs.book.classList.toggle("cover-behind", useCover);
+    refs.coverView.classList.toggle("active", useCover);
+    refs.coverView.setAttribute("aria-hidden", useCover ? "false" : "true");
+    if (useCover) {
+      refs.coverImage.src = "pages-mobile/page-001.webp";
+      syncCoverLayout();
+    }
+    preloadAround(flipStart);
+    Promise.all([loadPage(flipStart), loadPage(Math.min(flipStart + 1, BOOK.pageCount - 1))]).then(function () {
       window.setTimeout(hideLoading, 260);
     });
   }
 
   function onFlip(event) {
     var nextPage = typeof event.data === "number" ? event.data : state.pageFlip.getCurrentPageIndex();
+    if (state.coverActive || state.coverAnimating) {
+      state.currentPage = Math.max(1, nextPage);
+      updateUI();
+      renderPageLinks();
+      return;
+    }
     var focus = state.focusPage;
     if (focus !== null && (focus === nextPage || (state.viewMode === "double" && focus === nextPage + 1))) {
       state.currentPage = nextPage;
@@ -319,6 +429,7 @@
     playFlipSound();
     preloadAround(nextPage);
     updateUI();
+    renderPageLinks();
 
     var targetHighlight = state.highlightPage;
     var highlightVisible = targetHighlight === nextPage || (state.viewMode === "double" && targetHighlight === nextPage + 1);
@@ -398,8 +509,14 @@
   function goToPage(index, options) {
     var opts = options || {};
     var target = clamp(Number(index) || 0, 0, BOOK.pageCount - 1);
+    var previousPage = state.currentPage;
     if (!state.pageFlip) return;
     if (state.zoom > 1) setZoom(1);
+    if (target === 0 && canUseCoverOverlay()) {
+      showCover(false);
+      return;
+    }
+    if (state.coverActive) hideCoverInstant();
     state.focusPage = target;
 
     if (opts.highlight !== undefined && opts.highlight !== null) {
@@ -427,6 +544,8 @@
 
     state.currentPage = target;
     updateUI();
+    renderPageLinks();
+    if (target !== previousPage) playFlipSound();
     preloadAround(target);
     store.set("flipbook-" + BOOK.id + "-page", target + 1);
 
@@ -438,23 +557,43 @@
   function nextPage(manual) {
     if (manual) state.hasInteracted = true;
     if (!state.pageFlip) return;
+    if (state.coverActive) {
+      openCover();
+      return;
+    }
     if (atLastView()) {
       if (manual) showToast("已经是最后一页");
       return;
     }
     if (state.zoom > 1) setZoom(1);
+    if (state.viewMode === "single") {
+      goToPage(state.currentPage + 1);
+      return;
+    }
     state.pageFlip.flipNext();
   }
 
   function prevPage(manual) {
     if (manual) state.hasInteracted = true;
     if (!state.pageFlip) return;
+    if (state.coverActive) {
+      if (manual) showToast("已经是第一页");
+      return;
+    }
     var displayIndex = displayPageIndex();
     if (displayIndex <= 0) {
       if (manual) showToast("已经是第一页");
       return;
     }
     if (state.zoom > 1) setZoom(1);
+    if (canUseCoverOverlay() && state.currentPage === 1) {
+      showCover(true);
+      return;
+    }
+    if (state.viewMode === "single") {
+      goToPage(state.currentPage - 1);
+      return;
+    }
     if (state.currentPage <= 1) {
       goToPage(0);
       return;
@@ -466,6 +605,19 @@
     } catch (error) {
       state.pageFlip.flipPrev();
     }
+  }
+
+  function handleMobileTap(clientX) {
+    if (state.zoom > 1) return;
+    var rect = refs.stage.getBoundingClientRect();
+    var x = clientX - rect.left;
+    if (state.coverActive) {
+      if (x > rect.width * 0.35) openCover();
+      else showToast("已经是第一页");
+      return;
+    }
+    if (x < rect.width * 0.3) prevPage(true);
+    else nextPage(true);
   }
 
   function homePage() {
@@ -734,6 +886,52 @@
     });
   }
 
+  function ensureMobileCrops() {
+    if (!state.mobileLayout || state.mobileCrops) return Promise.resolve(state.mobileCrops);
+    return fetch("data/mobile-crops.json", { cache: "force-cache" }).then(function (response) {
+      if (!response.ok) throw new Error("mobile-crops");
+      return response.json();
+    }).then(function (data) {
+      state.mobileCrops = data;
+      return data;
+    }).catch(function () {
+      state.mobileCrops = null;
+      return null;
+    });
+  }
+
+  function ensurePageLinks() {
+    if (state.pageLinks) return Promise.resolve(state.pageLinks);
+    return fetch("data/page-links.json", { cache: "force-cache" }).then(function (response) {
+      if (!response.ok) throw new Error("page-links");
+      return response.json();
+    }).then(function (data) {
+      state.pageLinks = data;
+      renderPageLinks();
+      return data;
+    }).catch(function () {
+      state.pageLinks = { links: [] };
+      return state.pageLinks;
+    });
+  }
+
+  function toDisplayRect(rect, pageIndex) {
+    if (!state.mobileLayout || !state.mobileCrops || !state.mobileCrops.pages[pageIndex]) {
+      return { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+    }
+    var crop = state.mobileCrops.pages[pageIndex];
+    var sourceX = rect.x * crop.srcW;
+    var sourceY = rect.y * crop.srcH;
+    var sourceW = rect.w * crop.srcW;
+    var sourceH = rect.h * crop.srcH;
+    return {
+      x: (crop.ox + (sourceX - crop.x0) * crop.scale) / crop.outW,
+      y: (crop.oy + (sourceY - crop.y0) * crop.scale) / crop.outH,
+      w: (sourceW * crop.scale) / crop.outW,
+      h: (sourceH * crop.scale) / crop.outH
+    };
+  }
+
   function renderSearchPanel() {
     refs.panelKicker.textContent = "全书检索";
     refs.panelTitle.textContent = "搜索";
@@ -892,6 +1090,58 @@
     });
   }
 
+  function visiblePageIndexes() {
+    if (state.coverActive) return [];
+    if (state.pageFlip) {
+      try {
+        var collection = state.pageFlip.getPageCollection();
+        var spread = collection.getSpread();
+        var spreadIndex = collection.getCurrentSpreadIndex();
+        var indices = spread && spread[spreadIndex] ? spread[spreadIndex] : [];
+        var visible = indices.filter(function (index) { return index >= 0 && index < BOOK.pageCount; });
+        if (visible.length) return visible;
+      } catch (error) {}
+    }
+    var pages = [state.currentPage];
+    if (state.viewMode === "double" && state.currentPage > 0) pages.push(state.currentPage + 1);
+    return pages.filter(function (index) { return index >= 0 && index < BOOK.pageCount; });
+  }
+
+  function renderPageLinks() {
+    document.querySelectorAll(".page-link-layer").forEach(function (layer) {
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
+    });
+    if (!state.pageLinks || !state.pageLinks.links || !state.pageLinks.links.length) return;
+
+    visiblePageIndexes().forEach(function (pageIndex) {
+      var pageNumber = pageIndex + 1;
+      var links = state.pageLinks.links.filter(function (link) { return link.page === pageNumber; });
+      var page = state.pageEls[pageIndex];
+      if (!links.length || !page) return;
+      var layer = document.createElement("div");
+      layer.className = "page-link-layer";
+      links.forEach(function (link) {
+        var rect = toDisplayRect(link, pageIndex);
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "page-link";
+        button.title = "跳到第 " + link.target + " 页";
+        button.setAttribute("aria-label", "跳到第 " + link.target + " 页");
+        button.style.left = (rect.x * 100).toFixed(3) + "%";
+        button.style.top = (rect.y * 100).toFixed(3) + "%";
+        button.style.width = (rect.w * 100).toFixed(3) + "%";
+        button.style.height = (rect.h * 100).toFixed(3) + "%";
+        button.addEventListener("click", function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          goToPage(link.target - 1);
+        });
+        layer.appendChild(button);
+      });
+      page.appendChild(layer);
+    });
+  }
+
   function renderHighlightsForPage(pageIndex) {
     clearHighlights();
     if (!state.searchData || !state.searchTerms.length) return;
@@ -917,12 +1167,13 @@
           if (startOriginal !== undefined && endOriginal !== undefined) {
             var left = line.x + (startOriginal / raw.length) * line.w;
             var width = ((endOriginal + 1 - startOriginal) / raw.length) * line.w;
+              var highlightRect = toDisplayRect({ x: left, y: line.y, w: width, h: line.h }, pageIndex);
             var mark = document.createElement("span");
             mark.className = "search-hl" + (first ? " is-current" : "");
-            mark.style.left = (clamp(left, 0, 1) * 100).toFixed(3) + "%";
-            mark.style.top = (clamp(line.y, 0, 1) * 100).toFixed(3) + "%";
-            mark.style.width = (clamp(width, 0.001, 1) * 100).toFixed(3) + "%";
-            mark.style.height = (clamp(line.h, 0.001, 1) * 100).toFixed(3) + "%";
+              mark.style.left = (clamp(highlightRect.x, 0, 1) * 100).toFixed(3) + "%";
+              mark.style.top = (clamp(highlightRect.y, 0, 1) * 100).toFixed(3) + "%";
+              mark.style.width = (clamp(highlightRect.w, 0.001, 1) * 100).toFixed(3) + "%";
+              mark.style.height = (clamp(highlightRect.h, 0.001, 1) * 100).toFixed(3) + "%";
             mark.title = term;
             layer.appendChild(mark);
             state.highlightEls.push(mark);
@@ -1018,6 +1269,7 @@
   function bindEvents() {
     refs.homeBtn.addEventListener("click", homePage);
     refs.homeTopBtn.addEventListener("click", homePage);
+    refs.tocBookmark.addEventListener("click", function () { openPanel("toc"); });
     refs.tocBtn.addEventListener("click", function () { openPanel("toc"); });
     refs.searchBtn.addEventListener("click", function () { openPanel("search"); });
     refs.searchBtn2.addEventListener("click", function () { openPanel("search"); });
@@ -1095,9 +1347,21 @@
 
     document.addEventListener("fullscreenchange", function () {
       document.body.classList.toggle("is-fullscreen", !!document.fullscreenElement);
+      window.setTimeout(function () {
+        if (state.pageFlip) {
+          try { state.pageFlip.update(); } catch (error) {}
+        }
+        syncCoverLayout();
+      }, 120);
     });
     document.addEventListener("webkitfullscreenchange", function () {
       document.body.classList.toggle("is-fullscreen", !!document.webkitFullscreenElement);
+      window.setTimeout(function () {
+        if (state.pageFlip) {
+          try { state.pageFlip.update(); } catch (error) {}
+        }
+        syncCoverLayout();
+      }, 120);
     });
 
     document.addEventListener("keydown", function (event) {
@@ -1118,6 +1382,7 @@
     });
 
     refs.stage.addEventListener("click", function (event) {
+      if (state.mobileLayout) return;
       if (event.target.closest("button")) return;
       if (state.zoom > 1) return;
       if (state.clickTimer) {
@@ -1127,6 +1392,11 @@
       }
       var rect = refs.stage.getBoundingClientRect();
       var x = event.clientX - rect.left;
+      if (state.coverActive) {
+        if (x < rect.width * 0.17) showToast("已经是第一页");
+        else openCover();
+        return;
+      }
       state.clickTimer = window.setTimeout(function () {
         state.clickTimer = null;
         if (x < rect.width * 0.17) prevPage(true);
@@ -1150,6 +1420,21 @@
         state.panY -= event.deltaY;
         clampPan();
         applyZoomTransform();
+      } else {
+        event.preventDefault();
+        window.clearTimeout(state.wheelResetTimer);
+        state.wheelAccumulator += event.deltaY;
+        if (!state.wheelLock && Math.abs(state.wheelAccumulator) >= 45) {
+          var forward = state.wheelAccumulator > 0;
+          state.wheelAccumulator = 0;
+          state.wheelLock = true;
+          window.setTimeout(function () { state.wheelLock = false; }, 650);
+          if (forward) nextPage(true);
+          else prevPage(true);
+        }
+        state.wheelResetTimer = window.setTimeout(function () {
+          state.wheelAccumulator = 0;
+        }, 260);
       }
     }, { passive: false });
 
@@ -1187,10 +1472,18 @@
         event.stopPropagation();
         var touch = event.touches[0];
         state.touchStartPan = { x: touch.clientX, y: touch.clientY, panX: state.panX, panY: state.panY };
+      } else if (event.touches.length === 1) {
+        var touchStart = event.touches[0];
+        state.touchStart = { x: touchStart.clientX, y: touchStart.clientY, time: Date.now() };
+        state.tapMoved = false;
       }
     }, { capture: true, passive: false });
     refs.stage.addEventListener("touchmove", function (event) {
-      if (event.touches.length === 1) state.tapMoved = true;
+      if (event.touches.length === 1) {
+        if (state.touchStart && Math.hypot(event.touches[0].clientX - state.touchStart.x, event.touches[0].clientY - state.touchStart.y) > 10) {
+          state.tapMoved = true;
+        }
+      }
       if (event.touches.length === 2 && state.pinchStartDistance) {
         event.preventDefault();
         event.stopPropagation();
@@ -1213,19 +1506,19 @@
     refs.stage.addEventListener("touchend", function (event) {
       if (event.touches.length < 2) state.pinchStartDistance = 0;
       if (event.touches.length === 0) {
+        var touchStart = state.touchStart;
+        state.touchStart = null;
         state.touchStartPan = null;
-        if (!state.tapMoved && !event.target.closest("button")) {
-          var now = Date.now();
-          if (now - state.lastTapTime < 300) {
-            if (state.clickTimer) {
-              window.clearTimeout(state.clickTimer);
-              state.clickTimer = null;
-            }
-            state.lastTapTime = 0;
-            toggleZoom();
-          } else {
-            state.lastTapTime = now;
-          }
+        if (
+          state.mobileLayout &&
+          touchStart &&
+          !state.tapMoved &&
+          Date.now() - touchStart.time < 650 &&
+          !event.target.closest("button,a,.page-link")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          handleMobileTap(touchStart.x);
         }
         state.tapMoved = false;
       }
@@ -1244,7 +1537,23 @@
     window.addEventListener("resize", function () {
       window.clearTimeout(state.resizeTimer);
       state.resizeTimer = window.setTimeout(function () {
+        var newWidth = window.innerWidth;
+        var newHeight = window.innerHeight;
+        var oldWidth = state.lastViewportWidth;
+        var oldHeight = state.lastViewportHeight;
+        var widthChanged = Math.abs(newWidth - oldWidth) > 2;
+        state.lastViewportWidth = newWidth;
+        state.lastViewportHeight = newHeight;
+        if (!widthChanged) return;
+        var nowMobile = newWidth <= 900;
+        if (nowMobile !== state.mobileLayout) {
+          state.mobileLayout = nowMobile;
+          createPageFlip(displayPageIndex());
+          return;
+        }
+        if (!widthChanged) return;
         if (state.zoom > 1) setZoom(1);
+        if (state.coverActive) syncCoverLayout();
         if (state.pageFlip) {
           try { state.pageFlip.update(); } catch (error) {}
         }
@@ -1255,12 +1564,28 @@
   function init() {
     var savedMode = store.get("flipbook-" + BOOK.id + "-mode", "");
     var narrow = window.matchMedia("(max-width: 900px)").matches;
+    state.mobileLayout = narrow;
     state.viewMode = savedMode === "single" || savedMode === "double" ? savedMode : (narrow ? "single" : "double");
     state.soundOn = store.get("flipbook-" + BOOK.id + "-sound", "on") !== "off";
+    state.lastViewportWidth = window.innerWidth;
+    state.lastViewportHeight = window.innerHeight;
     updateModeClass();
     document.body.classList.toggle("is-muted", !state.soundOn);
     bindEvents();
     window.__flipbookState = state;
+    if (refs.coverImage) {
+      refs.coverImage.onerror = function () {
+        refs.coverImage.onerror = null;
+        refs.coverImage.src = "pages/page-001.webp";
+      };
+    }
+    ensureMobileCrops().then(function () {
+      if (state.mobileCrops) {
+        renderPageLinks();
+        if (state.highlightPage !== null) renderHighlightsForPage(state.highlightPage);
+      }
+    });
+    ensurePageLinks();
 
     var startPage = parseStartPage();
     setLoadingText("正在打开电子书…");

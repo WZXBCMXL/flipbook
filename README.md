@@ -29,7 +29,9 @@ python -m http.server 8765 --bind 127.0.0.1
 python scripts/build_assets.py
 ```
 
-脚本会生成 `pages/*.webp`、`thumbs/*.webp`、`data/search-index.json` 和 `data/toc.json`。依赖 `PyMuPDF`、`Pillow`。
+脚本会生成 `pages/*.webp`、`pages-mobile/*.webp`、`thumbs/*.webp`、`thumbs-mobile/*.webp`、`data/search-index.json`、`data/mobile-crops.json`、`data/page-links.json` 和 `data/toc.json`。依赖 `PyMuPDF`、`Pillow`、`numpy`。
+
+`pages-mobile` 是按每页正文边界自动裁掉白边的手机专用版本；`data/page-links.json` 保存 PDF 第 3/4 页目录的内链坐标，用于还原目录条目点击跳转。
 
 ## 部署
 

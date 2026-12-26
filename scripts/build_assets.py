@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import fitz
+import numpy as np
 from PIL import Image, ImageFilter
 
 
@@ -12,10 +12,14 @@ ROOT = Path(__file__).resolve().parent.parent
 PDF_PATH = ROOT / "resource" / "用工的边界(企业劳动人事管理案例汇编).pdf"
 PAGES_DIR = ROOT / "pages"
 THUMBS_DIR = ROOT / "thumbs"
+MOBILE_DIR = ROOT / "pages-mobile"
+MOBILE_THUMBS_DIR = ROOT / "thumbs-mobile"
 DATA_DIR = ROOT / "data"
 PAGE_DPI = 200
 WEBP_QUALITY = 90
 THUMB_WIDTH = 180
+MOBILE_WIDTH = 1400
+MOBILE_HEIGHT = 1980
 
 TOC = [
     {"kind": "entry", "label": "导论", "title": "企业的用工风险，几乎都不在法律里", "page": 5},
@@ -139,6 +143,98 @@ def render_pages() -> int:
     return total + 1
 
 
+def content_bbox(image: Image.Image, padding_ratio: float = 0.0035):
+    array = np.asarray(image)
+    mask = array.min(axis=2) < 246
+    ys, xs = np.where(mask)
+    if not len(xs):
+        return (0, 0, image.width, image.height)
+    pad_x = max(1, round(image.width * padding_ratio))
+    pad_y = max(1, round(image.height * padding_ratio))
+    return (
+        max(0, int(xs.min()) - pad_x),
+        max(0, int(ys.min()) - pad_y),
+        min(image.width, int(xs.max()) + 1 + pad_x),
+        min(image.height, int(ys.max()) + 1 + pad_y),
+    )
+
+
+def render_mobile_pages(page_count: int) -> None:
+    MOBILE_DIR.mkdir(parents=True, exist_ok=True)
+    MOBILE_THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+    crops = []
+    for index in range(1, page_count + 1):
+        source = PAGES_DIR / f"page-{index:03d}.webp"
+        out = MOBILE_DIR / f"page-{index:03d}.webp"
+        thumb = MOBILE_THUMBS_DIR / f"page-{index:03d}.webp"
+        image = Image.open(source).convert("RGB")
+        padding_ratio = 0.0007 if index in (1, 141) else 0.0025
+        x0, y0, x1, y1 = content_bbox(image, padding_ratio)
+        cropped = image.crop((x0, y0, x1, y1))
+        scale = min(MOBILE_WIDTH / cropped.width, MOBILE_HEIGHT / cropped.height)
+        new_size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
+        resized = cropped.resize(new_size, Image.LANCZOS)
+        background = image.getpixel((min(x0 + 2, image.width - 1), min(y0 + 2, image.height - 1)))
+        canvas = Image.new("RGB", (MOBILE_WIDTH, MOBILE_HEIGHT), background)
+        offset_x = (MOBILE_WIDTH - new_size[0]) // 2
+        offset_y = (MOBILE_HEIGHT - new_size[1]) // 2
+        canvas.paste(resized, (offset_x, offset_y))
+        save_webp(canvas, out)
+        thumb_height = round(canvas.height * THUMB_WIDTH / canvas.width)
+        save_webp(canvas.resize((THUMB_WIDTH, thumb_height), Image.LANCZOS), thumb, quality=80)
+        crops.append(
+            {
+                "p": index,
+                "srcW": image.width,
+                "srcH": image.height,
+                "x0": x0,
+                "y0": y0,
+                "x1": x1,
+                "y1": y1,
+                "scale": round(scale, 6),
+                "ox": offset_x,
+                "oy": offset_y,
+                "outW": MOBILE_WIDTH,
+                "outH": MOBILE_HEIGHT,
+            }
+        )
+        print(f"mobile page {index}/{page_count}", flush=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "mobile-crops.json").write_text(
+        json.dumps({"pageCount": page_count, "pages": crops}, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
+def write_page_links() -> None:
+    doc = fitz.open(PDF_PATH)
+    links = []
+    for index in range(doc.page_count):
+        page = doc[index]
+        width = page.rect.width
+        height = page.rect.height
+        for link in page.get_links():
+            if link.get("kind") != 4 or link.get("page") is None:
+                continue
+            rect = link["from"]
+            links.append(
+                {
+                    "page": index + 1,
+                    "x": round(rect.x0 / width, 5),
+                    "y": round(rect.y0 / height, 5),
+                    "w": round((rect.x1 - rect.x0) / width, 5),
+                    "h": round((rect.y1 - rect.y0) / height, 5),
+                    "target": int(link["page"]) + 1,
+                }
+            )
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "page-links.json").write_text(
+        json.dumps({"pageCount": doc.page_count + 1, "links": links}, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    print(f"page links: {len(links)}")
+
+
 def extract_search_index(page_count: int) -> None:
     doc = fitz.open(PDF_PATH)
     pages = []
@@ -211,8 +307,10 @@ def write_toc(page_count: int) -> None:
 
 def main() -> None:
     page_count = render_pages()
+    render_mobile_pages(page_count)
     extract_search_index(page_count)
     write_toc(page_count)
+    write_page_links()
     print(f"done: {page_count} pages")
 
 

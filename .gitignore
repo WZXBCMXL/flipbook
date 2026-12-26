@@ -11,8 +11,12 @@ _ref_config.js
 _sample.txt
 _test_*.png
 _qa_*.png
-_final_*.png
+_final*.png
 _live_*.png
+_new_*.png
+_cover_*.png
+_flip_*.png
+_after_*.png
 gcm-diagnose.log
 *.tmp
 

@@ -79,9 +79,18 @@
 
   <main class="stage" id="stage">
     <div class="stage-glow" aria-hidden="true"></div>
+    <div class="cover-view" id="coverView" aria-hidden="true">
+      <div class="cover-panel" id="coverPanel">
+        <img id="coverImage" alt="《用工的边界》封面">
+        <span class="cover-shine" aria-hidden="true"></span>
+      </div>
+    </div>
     <div class="book-viewport" id="bookViewport">
       <div class="book" id="book"></div>
     </div>
+    <button class="toc-bookmark" id="tocBookmark" type="button" aria-label="打开目录" title="打开目录">
+      <span>目录</span>
+    </button>
     <button class="edge edge-prev" id="edgePrev" type="button" aria-label="上一页">
       <svg class="icon"><use href="#i-left"></use></svg>
     </button>

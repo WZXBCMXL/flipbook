@@ -20,6 +20,10 @@ WEBP_QUALITY = 90
 THUMB_WIDTH = 180
 MOBILE_WIDTH = 1400
 MOBILE_HEIGHT = 1980
+MOBILE_MAX_SCALE = 1.2
+MOBILE_SIDE_PADDING = 0.03
+MOBILE_VERTICAL_PADDING = 0.05
+UNCROPPED_MOBILE_PAGES = {141}
 
 TOC = [
     {"kind": "entry", "label": "导论", "title": "企业的用工风险，几乎都不在法律里", "page": 5},
@@ -143,14 +147,14 @@ def render_pages() -> int:
     return total + 1
 
 
-def content_bbox(image: Image.Image, padding_ratio: float = 0.0035):
+def content_bbox(image: Image.Image, side_padding_ratio: float, vertical_padding_ratio: float):
     array = np.asarray(image)
     mask = array.min(axis=2) < 246
     ys, xs = np.where(mask)
     if not len(xs):
         return (0, 0, image.width, image.height)
-    pad_x = max(1, round(image.width * padding_ratio))
-    pad_y = max(1, round(image.height * padding_ratio))
+    pad_x = max(1, round(image.width * side_padding_ratio))
+    pad_y = max(1, round(image.height * vertical_padding_ratio))
     return (
         max(0, int(xs.min()) - pad_x),
         max(0, int(ys.min()) - pad_y),
@@ -168,10 +172,14 @@ def render_mobile_pages(page_count: int) -> None:
         out = MOBILE_DIR / f"page-{index:03d}.webp"
         thumb = MOBILE_THUMBS_DIR / f"page-{index:03d}.webp"
         image = Image.open(source).convert("RGB")
-        padding_ratio = 0.0007 if index in (1, 141) else 0.0025
-        x0, y0, x1, y1 = content_bbox(image, padding_ratio)
+        if index == 1:
+            x0, y0, x1, y1 = content_bbox(image, 0.0007, 0.0007)
+        elif index in UNCROPPED_MOBILE_PAGES:
+            x0, y0, x1, y1 = 0, 0, image.width, image.height
+        else:
+            x0, y0, x1, y1 = content_bbox(image, MOBILE_SIDE_PADDING, MOBILE_VERTICAL_PADDING)
         cropped = image.crop((x0, y0, x1, y1))
-        scale = min(MOBILE_WIDTH / cropped.width, MOBILE_HEIGHT / cropped.height)
+        scale = min(MOBILE_WIDTH / cropped.width, MOBILE_HEIGHT / cropped.height, MOBILE_MAX_SCALE)
         new_size = (max(1, round(cropped.width * scale)), max(1, round(cropped.height * scale)))
         resized = cropped.resize(new_size, Image.LANCZOS)
         background = image.getpixel((min(x0 + 2, image.width - 1), min(y0 + 2, image.height - 1)))

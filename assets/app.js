@@ -12,6 +12,7 @@
   var ZOOM_MAX = 3;
   var ZOOM_STEP = 0.25;
   var PAGE_RATIO = 1653 / 2339;
+  var PAGE_UNLOAD_DISTANCE = 12;
 
   var $ = function (selector) { return document.querySelector(selector); };
   var refs = {
@@ -27,6 +28,11 @@
     stage: $("#stage"),
     bookViewport: $("#bookViewport"),
     book: $("#book"),
+    zoomView: $("#zoomView"),
+    zoomFrame: $("#zoomFrame"),
+    zoomImage: $("#zoomImage"),
+    zoomPercent: $("#zoomPercent"),
+    zoomExitBtn: $("#zoomExitBtn"),
     coverView: $("#coverView"),
     coverPanel: $("#coverPanel"),
     coverImage: $("#coverImage"),
@@ -76,6 +82,7 @@
     zoom: 1,
     panX: 0,
     panY: 0,
+    zoomViewActive: false,
     soundOn: true,
     autoTimer: null,
     hasInteracted: false,
@@ -90,6 +97,9 @@
     menuOpen: false,
     clickTimer: null,
     lastTapTime: 0,
+    lastTapX: 0,
+    lastTapY: 0,
+    tapTimer: null,
     tapMoved: false,
     wheelAccumulator: 0,
     wheelLock: false,
@@ -186,7 +196,7 @@
 
   function showCover(animate) {
     if (!canUseCoverOverlay()) return false;
-    if (state.zoom > 1) setZoom(1);
+    resetZoomForNavigation();
     state.coverActive = true;
     state.coverAnimating = false;
     state.focusPage = 0;
@@ -218,7 +228,7 @@
 
   function openCover() {
     if (!state.coverActive || state.coverAnimating) return;
-    if (state.zoom > 1) setZoom(1);
+    resetZoomForNavigation();
     state.coverAnimating = true;
     playFlipSound();
     if (state.pageFlip) {
@@ -257,11 +267,16 @@
       var page = document.createElement("div");
       page.className = "page";
       page.dataset.page = String(i);
-      page.style.backgroundImage = "url(\"" + thumbPath(i) + "\")";
 
       var spinner = document.createElement("span");
       spinner.className = "page-spinner";
       spinner.setAttribute("aria-hidden", "true");
+
+      var thumb = document.createElement("img");
+      thumb.className = "page-thumb";
+      thumb.alt = "";
+      thumb.decoding = "async";
+      thumb.draggable = false;
 
       var image = document.createElement("img");
       image.className = "page-img";
@@ -270,10 +285,23 @@
       image.draggable = false;
 
       page.appendChild(spinner);
+      page.appendChild(thumb);
       page.appendChild(image);
       refs.book.appendChild(page);
       state.pageEls.push(page);
     }
+  }
+
+  function loadThumb(index) {
+    if (index < 0 || index >= BOOK.pageCount) return;
+    var page = state.pageEls[index];
+    if (!page || page.dataset.thumbLoaded === "1") return;
+    page.dataset.thumbLoaded = "1";
+    var url = thumbPath(index + 1);
+    var thumb = page.querySelector(".page-thumb");
+    if (thumb) thumb.src = url;
+    var preload = new Image();
+    preload.src = url;
   }
 
   function loadPage(index) {
@@ -282,10 +310,12 @@
     if (!page) return Promise.resolve();
     var image = page.querySelector(".page-img");
     if (!image) return Promise.resolve();
+    loadThumb(index);
     if (image.dataset.loaded === "1") return Promise.resolve();
     if (image.dataset.loading === "1" && image._loadPromise) return image._loadPromise;
 
     image.dataset.loading = "1";
+    image.setAttribute("fetchpriority", index === displayPageIndex() ? "high" : "low");
     image._loadPromise = new Promise(function (resolve) {
       image.onload = function () {
         image.dataset.loaded = "1";
@@ -315,19 +345,19 @@
   }
 
   function preloadAround(index) {
-    var wanted = [];
-    for (var offset = -3; offset <= 4; offset += 1) {
-      var pageIndex = index + offset;
-      if (pageIndex >= 0 && pageIndex < BOOK.pageCount) wanted.push(pageIndex);
-    }
-    wanted.forEach(function (pageIndex) {
-      loadPage(pageIndex).then(function () {
-        state.loadedPages.add(pageIndex);
-      });
+    loadThumb(index);
+    loadPage(index).then(function () {
+      state.loadedPages.add(index);
+      if (index + 1 < BOOK.pageCount) {
+        loadThumb(index + 1);
+        loadPage(index + 1).then(function () {
+          state.loadedPages.add(index + 1);
+        });
+      }
     });
 
     state.loadedPages.forEach(function (loadedIndex) {
-      if (Math.abs(loadedIndex - index) > 11) unloadPage(loadedIndex);
+      if (Math.abs(loadedIndex - index) > PAGE_UNLOAD_DISTANCE) unloadPage(loadedIndex);
     });
   }
 
@@ -348,6 +378,12 @@
     var single = state.viewMode === "single";
     var useCover = canUseCoverOverlay() && startPage === 0;
     var flipStart = useCover ? 1 : startPage;
+    var loadingFinished = false;
+    function finishLoading() {
+      if (loadingFinished) return;
+      loadingFinished = true;
+      hideLoading();
+    }
     refs.bookViewport.style.maxWidth = single ? "800px" : "";
     if (single) {
       refs.book.style.maxWidth = "";
@@ -399,9 +435,8 @@
       syncCoverLayout();
     }
     preloadAround(flipStart);
-    Promise.all([loadPage(flipStart), loadPage(Math.min(flipStart + 1, BOOK.pageCount - 1))]).then(function () {
-      window.setTimeout(hideLoading, 260);
-    });
+    loadPage(flipStart).then(finishLoading);
+    window.setTimeout(finishLoading, 1400);
   }
 
   function onFlip(event) {
@@ -511,13 +546,15 @@
     var target = clamp(Number(index) || 0, 0, BOOK.pageCount - 1);
     var previousPage = state.currentPage;
     if (!state.pageFlip) return;
-    if (state.zoom > 1) setZoom(1);
+    resetZoomForNavigation();
     if (target === 0 && canUseCoverOverlay()) {
       showCover(false);
       return;
     }
     if (state.coverActive) hideCoverInstant();
     state.focusPage = target;
+    loadThumb(target);
+    loadThumb(target + 1);
 
     if (opts.highlight !== undefined && opts.highlight !== null) {
       state.highlightPage = opts.highlight;
@@ -565,7 +602,7 @@
       if (manual) showToast("已经是最后一页");
       return;
     }
-    if (state.zoom > 1) setZoom(1);
+    resetZoomForNavigation();
     if (state.viewMode === "single") {
       goToPage(state.currentPage + 1);
       return;
@@ -585,7 +622,7 @@
       if (manual) showToast("已经是第一页");
       return;
     }
-    if (state.zoom > 1) setZoom(1);
+    resetZoomForNavigation();
     if (canUseCoverOverlay() && state.currentPage === 1) {
       showCover(true);
       return;
@@ -608,7 +645,7 @@
   }
 
   function handleMobileTap(clientX) {
-    if (state.zoom > 1) return;
+    if (state.zoom > 1 || state.zoomViewActive) return;
     var rect = refs.stage.getBoundingClientRect();
     var x = clientX - rect.left;
     if (state.coverActive) {
@@ -624,24 +661,98 @@
     goToPage(0);
   }
 
+  function resetZoomForNavigation() {
+    if (state.zoomViewActive) closeZoomOverlay();
+    else if (state.zoom > 1) setZoom(1);
+  }
+
+  function zoomFrameMetrics() {
+    var frame = refs.zoomFrame.getBoundingClientRect();
+    var ratio = PAGE_RATIO;
+    if (refs.zoomImage && refs.zoomImage.naturalWidth && refs.zoomImage.naturalHeight) {
+      ratio = refs.zoomImage.naturalWidth / refs.zoomImage.naturalHeight;
+    }
+    var baseW = Math.min(frame.width, frame.height * ratio);
+    return {
+      width: frame.width,
+      height: frame.height,
+      baseW: baseW,
+      baseH: baseW / ratio
+    };
+  }
+
   function applyZoomTransform() {
-    refs.book.style.transform = "translate3d(" + state.panX.toFixed(2) + "px," + state.panY.toFixed(2) + "px,0) scale(" + state.zoom.toFixed(4) + ")";
+    var transform = "translate3d(" + state.panX.toFixed(2) + "px," + state.panY.toFixed(2) + "px,0) scale(" + state.zoom.toFixed(4) + ")";
+    if (state.zoomViewActive) {
+      refs.zoomImage.style.transform = transform;
+      refs.zoomPercent.textContent = Math.round(state.zoom * 100) + "%";
+    } else {
+      refs.book.style.transform = transform;
+    }
     refs.zoomResetBtn.textContent = Math.round(state.zoom * 100) + "%";
     if (state.zoom > 1) refs.stage.classList.add("zoomed");
     else refs.stage.classList.remove("zoomed");
   }
 
   function clampPan() {
-    var rect = refs.stage.getBoundingClientRect();
-    var maxX = (rect.width * (state.zoom - 1)) / 2 + 50;
-    var maxY = (rect.height * (state.zoom - 1)) / 2 + 50;
+    var maxX = 0;
+    var maxY = 0;
+    if (state.zoomViewActive) {
+      var metrics = zoomFrameMetrics();
+      maxX = Math.max(0, (metrics.baseW * state.zoom - metrics.width) / 2);
+      maxY = Math.max(0, (metrics.baseH * state.zoom - metrics.height) / 2);
+    } else {
+      var viewport = refs.bookViewport.getBoundingClientRect();
+      var bookWidth = refs.book.offsetWidth || viewport.width;
+      var bookHeight = refs.book.offsetHeight || viewport.height;
+      maxX = Math.max(0, (bookWidth * state.zoom - viewport.width) / 2);
+      maxY = Math.max(0, (bookHeight * state.zoom - viewport.height) / 2);
+    }
     state.panX = clamp(state.panX, -maxX, maxX);
     state.panY = clamp(state.panY, -maxY, maxY);
+  }
+
+  function closeZoomOverlay() {
+    if (!state.zoomViewActive) return;
+    state.zoomViewActive = false;
+    state.zoom = 1;
+    state.panX = 0;
+    state.panY = 0;
+    refs.zoomView.classList.remove("active");
+    refs.zoomView.setAttribute("aria-hidden", "true");
+    refs.zoomFrame.classList.remove("dragging");
+    refs.zoomImage.style.transform = "";
+    refs.zoomPercent.textContent = "100%";
+    refs.book.style.transform = "";
+    refs.stage.classList.remove("zoomed");
+    refs.zoomResetBtn.textContent = "100%";
+  }
+
+  function openZoomOverlay(value) {
+    if (!state.mobileLayout) return false;
+    var index = displayPageIndex();
+    var source = pagePath(index + 1);
+    refs.zoomImage.src = source;
+    refs.zoomImage.alt = "第 " + (index + 1) + " 页";
+    state.zoomViewActive = true;
+    state.zoom = 1;
+    state.panX = 0;
+    state.panY = 0;
+    refs.zoomView.classList.add("active");
+    refs.zoomView.setAttribute("aria-hidden", "false");
+    refs.stage.classList.add("zoomed");
+    applyZoomTransform();
+    if (value && value > 1) setZoom(value);
+    return true;
   }
 
   function setZoom(value, focalPoint) {
     var nextZoom = clamp(value, ZOOM_MIN, ZOOM_MAX);
     var previousZoom = state.zoom;
+    if (state.mobileLayout && !state.zoomViewActive && nextZoom > 1) {
+      openZoomOverlay(nextZoom);
+      return;
+    }
     if (Math.abs(nextZoom - previousZoom) < 0.001) {
       applyZoomTransform();
       return;
@@ -650,7 +761,7 @@
       state.panX = 0;
       state.panY = 0;
     } else if (focalPoint) {
-      var rect = refs.stage.getBoundingClientRect();
+      var rect = state.zoomViewActive ? refs.zoomFrame.getBoundingClientRect() : refs.stage.getBoundingClientRect();
       var focalX = focalPoint.x - rect.left - rect.width / 2;
       var focalY = focalPoint.y - rect.top - rect.height / 2;
       var ratio = nextZoom / previousZoom;
@@ -663,14 +774,30 @@
   }
 
   function changeZoomBy(delta) {
+    if (state.mobileLayout && !state.zoomViewActive) {
+      if (delta > 0) openZoomOverlay(Math.max(1.25, ZOOM_STEP + 1));
+      return;
+    }
     setZoom(state.zoom + delta);
+    if (state.mobileLayout && state.zoomViewActive && state.zoom <= 1.001) {
+      closeZoomOverlay();
+    }
   }
 
   function resetZoom() {
+    if (state.zoomViewActive) {
+      closeZoomOverlay();
+      return;
+    }
     setZoom(1);
   }
 
   function toggleZoom() {
+    if (state.mobileLayout) {
+      if (state.zoomViewActive) closeZoomOverlay();
+      else openZoomOverlay(2);
+      return;
+    }
     if (state.zoom > 1) setZoom(1);
     else setZoom(2);
   }
@@ -727,6 +854,7 @@
   }
 
   function toggleMode() {
+    resetZoomForNavigation();
     state.viewMode = state.viewMode === "single" ? "double" : "single";
     store.set("flipbook-" + BOOK.id + "-mode", state.viewMode);
     document.body.classList.toggle("mode-double", state.viewMode === "double");
@@ -741,6 +869,7 @@
 
   function openPanel(kind) {
     stopAutoplay();
+    resetZoomForNavigation();
     closeMenu();
     closeModal();
     state.panelKind = kind;
@@ -773,6 +902,7 @@
       return;
     }
     stopAutoplay();
+    resetZoomForNavigation();
     closePanel();
     closeModal();
     state.menuOpen = true;
@@ -1187,8 +1317,30 @@
     if (layer.childNodes.length) page.appendChild(layer);
   }
 
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+
+  function ensureQrcode() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (!ensureQrcode.promise) {
+      ensureQrcode.promise = loadScript("assets/qrcode-generator.js").then(function () {
+        return window.qrcode;
+      });
+    }
+    return ensureQrcode.promise;
+  }
+
   function openShare() {
     stopAutoplay();
+    resetZoomForNavigation();
     closeMenu();
     closePanel();
     var url = window.location.origin + window.location.pathname + "#page=" + (state.currentPage + 1);
@@ -1199,14 +1351,19 @@
     openModal(html);
 
     var qrContainer = document.getElementById("shareQr");
-    try {
-      var qr = qrcode(0, "M");
-      qr.addData(url);
-      qr.make();
-      qrContainer.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 0 });
-    } catch (error) {
+    qrContainer.innerHTML = "<div style=\"color:#7b7468;font-size:12px;text-align:center;padding:30px 0\">正在生成二维码…</div>";
+    ensureQrcode().then(function () {
+      try {
+        var qr = window.qrcode(0, "M");
+        qr.addData(url);
+        qr.make();
+        qrContainer.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 0 });
+      } catch (error) {
+        qrContainer.innerHTML = "<div style=\"color:#7b7468;font-size:12px;text-align:center;padding:30px 0\">二维码生成失败</div>";
+      }
+    }).catch(function () {
       qrContainer.innerHTML = "<div style=\"color:#7b7468;font-size:12px;text-align:center;padding:30px 0\">二维码生成失败</div>";
-    }
+    });
 
     document.getElementById("copyShareUrl").addEventListener("click", function () {
       var input = document.getElementById("shareUrlInput");
@@ -1235,7 +1392,7 @@
   function openHelp() {
     stopAutoplay();
     closeMenu();
-    openModal("<div class=\"modal-head\"><div><h3>使用说明</h3><p>阅读与快捷操作</p></div></div><button class=\"tool-button icon-button modal-close\" type=\"button\" data-close aria-label=\"关闭\"><svg class=\"icon\"><use href=\"#i-close\"></use></svg></button><ul class=\"help-list\"><li><b>翻页</b>：左右滑动、点击页面两侧，或按键盘 ← →</li><li><b>进度</b>：拖动底部进度条，可直接跳到任意页</li><li><b>放大</b>：双指捏合、双击页面，或使用底部 + / −；放大后拖动画面平移</li><li><b>搜索</b>：点“搜索”，输入关键词，结果可直达页面并高亮</li><li><b>目录 / 缩略图</b>：顶部或“更多”菜单中打开</li><li><b>快捷键</b>：Home 第一页 · End 最后一页 · + / − 缩放 · 0 重置</li></ul><p class=\"modal-note\">阅读进度会自动保存在本机浏览器中。</p>");
+    openModal("<div class=\"modal-head\"><div><h3>使用说明</h3><p>阅读与快捷操作</p></div></div><button class=\"tool-button icon-button modal-close\" type=\"button\" data-close aria-label=\"关闭\"><svg class=\"icon\"><use href=\"#i-close\"></use></svg></button><ul class=\"help-list\"><li><b>翻页</b>：左右滑动、点击页面两侧，或按键盘 ← →</li><li><b>进度</b>：拖动底部进度条，可直接跳到任意页</li><li><b>放大</b>：双指捏合、双击页面，或使用底部 + / −；手机放大后页面固定在阅读框内拖动查看</li><li><b>搜索</b>：点“搜索”，输入关键词，结果可直达页面并高亮</li><li><b>目录 / 缩略图</b>：顶部或“更多”菜单中打开</li><li><b>快捷键</b>：Home 第一页 · End 最后一页 · + / − 缩放 · 0 重置</li></ul><p class=\"modal-note\">阅读进度会自动保存在本机浏览器中。</p>");
   }
 
   function openModal(html) {
@@ -1292,6 +1449,7 @@
     refs.zoomOutBtn.addEventListener("click", function () { changeZoomBy(-ZOOM_STEP); });
     refs.zoomInBtn.addEventListener("click", function () { changeZoomBy(ZOOM_STEP); });
     refs.zoomResetBtn.addEventListener("click", resetZoom);
+    refs.zoomExitBtn.addEventListener("click", closeZoomOverlay);
 
     refs.pageInput.addEventListener("input", function () {
       refs.pageInput.value = refs.pageInput.value.replace(/[^\d]/g, "");
@@ -1366,6 +1524,7 @@
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        if (state.zoomViewActive) { closeZoomOverlay(); return; }
         if (refs.modalRoot.classList.contains("open")) { closeModal(); return; }
         if (state.menuOpen) { closeMenu(); return; }
         if (state.panelKind) { closePanel(); return; }
@@ -1382,6 +1541,7 @@
     });
 
     refs.stage.addEventListener("click", function (event) {
+      if (state.zoomViewActive) return;
       if (state.mobileLayout) return;
       if (event.target.closest("button")) return;
       if (state.zoom > 1) return;
@@ -1462,11 +1622,14 @@
         state.tapMoved = true;
         event.preventDefault();
         event.stopPropagation();
+        if (state.mobileLayout && !state.zoomViewActive) {
+          openZoomOverlay(1);
+        }
         var first = event.touches[0];
         var second = event.touches[1];
         state.pinchStartDistance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
         state.pinchStartZoom = state.zoom;
-      } else if (event.touches.length === 1 && state.zoom > 1) {
+      } else if (event.touches.length === 1 && (state.zoomViewActive || state.zoom > 1)) {
         state.tapMoved = true;
         event.preventDefault();
         event.stopPropagation();
@@ -1507,18 +1670,57 @@
       if (event.touches.length < 2) state.pinchStartDistance = 0;
       if (event.touches.length === 0) {
         var touchStart = state.touchStart;
+        var endTouch = event.changedTouches && event.changedTouches[0];
         state.touchStart = null;
         state.touchStartPan = null;
         if (
           state.mobileLayout &&
+          !state.zoomViewActive &&
           touchStart &&
+          endTouch &&
+          !event.target.closest("button,a,.page-link")
+        ) {
+          var dx = endTouch.clientX - touchStart.x;
+          var dy = endTouch.clientY - touchStart.y;
+          if (Math.abs(dx) > 55 && Math.abs(dy) < 80 && Date.now() - touchStart.time < 900) {
+            event.preventDefault();
+            event.stopPropagation();
+            state.tapMoved = true;
+            if (dx < 0) nextPage(true);
+            else prevPage(true);
+            return;
+          }
+        }
+        if (
+          state.mobileLayout &&
+          touchStart &&
+          !state.zoomViewActive &&
           !state.tapMoved &&
           Date.now() - touchStart.time < 650 &&
           !event.target.closest("button,a,.page-link")
         ) {
           event.preventDefault();
           event.stopPropagation();
-          handleMobileTap(touchStart.x);
+          var now = Date.now();
+          var isDoubleTap =
+            state.lastTapTime &&
+            now - state.lastTapTime < 260 &&
+            Math.hypot(touchStart.x - state.lastTapX, touchStart.y - state.lastTapY) < 36;
+          if (isDoubleTap) {
+            window.clearTimeout(state.tapTimer);
+            state.tapTimer = null;
+            state.lastTapTime = 0;
+            toggleZoom();
+          } else {
+            state.lastTapTime = now;
+            state.lastTapX = touchStart.x;
+            state.lastTapY = touchStart.y;
+            state.tapTimer = window.setTimeout(function () {
+              state.tapTimer = null;
+              state.lastTapTime = 0;
+              handleMobileTap(touchStart.x);
+            }, 220);
+          }
         }
         state.tapMoved = false;
       }
@@ -1552,7 +1754,7 @@
           return;
         }
         if (!widthChanged) return;
-        if (state.zoom > 1) setZoom(1);
+        resetZoomForNavigation();
         if (state.coverActive) syncCoverLayout();
         if (state.pageFlip) {
           try { state.pageFlip.update(); } catch (error) {}
@@ -1590,6 +1792,13 @@
     var startPage = parseStartPage();
     setLoadingText("正在打开电子书…");
     createPageFlip(startPage);
+    if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", function () {
+        window.setTimeout(function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        }, 600);
+      });
+    }
 
     window.setTimeout(function () {
       refs.hint.classList.add("hide");

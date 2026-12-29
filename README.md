@@ -7,11 +7,12 @@
 - 200 DPI 高清页图（WebP），支持 PC 与手机清晰阅读
 - 单页 / 双页阅读切换，PC 默认双页，手机默认单页
 - 底部进度条拖动翻页、页码输入跳转、首末页
-- 50%–300% 缩放、拖动平移、双指捏合、双击缩放
+- 50%–300% 缩放、拖动平移、双指捏合、双击缩放；手机端使用固定阅读框放大层，书本外框不移动
 - 全书中文关键词搜索：结果列表、上下文摘要、点击跳页并高亮
 - 目录、缩略图、自动翻页、翻页音效、分享（链接 / 二维码）、全屏
 - 键盘方向键、PageUp / PageDown、Home / End、+ / − / 0
 - 自动记住上次阅读页
+- Service Worker 缓存已访问页面；首屏只加载当前页和下一页，跳页时先显示低清缩略图
 
 ## 本地预览
 
@@ -31,7 +32,7 @@ python scripts/build_assets.py
 
 脚本会生成 `pages/*.webp`、`pages-mobile/*.webp`、`thumbs/*.webp`、`thumbs-mobile/*.webp`、`data/search-index.json`、`data/mobile-crops.json`、`data/page-links.json` 和 `data/toc.json`。依赖 `PyMuPDF`、`Pillow`、`numpy`。
 
-`pages-mobile` 是按每页正文边界自动裁掉白边的手机专用版本；`data/page-links.json` 保存 PDF 第 3/4 页目录的内链坐标，用于还原目录条目点击跳转。
+`pages-mobile` 是按每页正文边界裁切的手机专用版本：正文四周保留留白（左右约 3%、上下约 5%），稀疏页最大放大 1.2 倍；`data/page-links.json` 保存 PDF 第 3/4 页目录的内链坐标，用于还原目录条目点击跳转。
 
 ## 部署
 

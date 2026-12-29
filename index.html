@@ -88,6 +88,15 @@
     <div class="book-viewport" id="bookViewport">
       <div class="book" id="book"></div>
     </div>
+    <div class="zoom-view" id="zoomView" aria-hidden="true">
+      <div class="zoom-frame" id="zoomFrame">
+        <img id="zoomImage" alt="放大的书页" draggable="false">
+      </div>
+      <div class="zoom-bar">
+        <span class="zoom-percent" id="zoomPercent">100%</span>
+        <button class="zoom-exit" id="zoomExitBtn" type="button">退出放大</button>
+      </div>
+    </div>
     <button class="toc-bookmark" id="tocBookmark" type="button" aria-label="打开目录" title="打开目录">
       <span>目录</span>
     </button>
@@ -200,7 +209,6 @@
 <noscript><div class="noscript">请启用 JavaScript 后阅读《用工的边界》。</div></noscript>
 
 <script src="assets/page-flip.browser.js"></script>
-<script src="assets/qrcode-generator.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

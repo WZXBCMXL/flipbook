@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var CACHE_VERSION = "flipbook-20261229b";
+  var CACHE_VERSION = "flipbook-20261230a";
   var CACHE_NAME = CACHE_VERSION;
   var SHELL = [
     "./",

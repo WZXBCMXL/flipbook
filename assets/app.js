@@ -4,14 +4,14 @@
   var BOOK = {
     id: "employment-boundary",
     title: "用工的边界",
-    subtitle: "企业用工合规实战案例集",
-    pageCount: 141
+    subtitle: "从招人到离职的二十九道合规断点",
+    pageCount: 218
   };
 
   var ZOOM_MIN = 1;
   var ZOOM_MAX = 3;
   var ZOOM_STEP = 0.25;
-  var PAGE_RATIO = 1653 / 2339;
+  var PAGE_RATIO = 1654 / 2339;
   var PAGE_UNLOAD_DISTANCE = 12;
 
   var $ = function (selector) { return document.querySelector(selector); };
@@ -403,9 +403,9 @@
       drawShadow: true,
       maxShadowOpacity: 0.26,
       flippingTime: state.mobileLayout ? 480 : 720,
-      showPageCorners: true,
-      swipeDistance: 22,
-      useMouseEvents: true,
+      showPageCorners: !state.mobileLayout,
+      swipeDistance: state.mobileLayout ? 24 : 22,
+      useMouseEvents: !state.mobileLayout,
       disableFlipByClick: true,
       autoSize: true,
       startPage: flipStart
@@ -569,6 +569,7 @@
       return;
     }
 
+    animateMobilePageTurn(target);
     try {
       if (opts.animate && Math.abs(target - state.currentPage) <= 2) {
         state.pageFlip.flip(target);
@@ -589,6 +590,18 @@
     if (state.highlightPage === target) {
       window.setTimeout(function () { renderHighlightsForPage(target); }, 90);
     }
+  }
+
+  function animateMobilePageTurn(target) {
+    if (!state.mobileLayout || state.viewMode !== "single") return;
+    if (Math.abs(target - state.currentPage) !== 1) return;
+    var className = target > state.currentPage ? "page-turn-next" : "page-turn-prev";
+    refs.book.classList.remove("page-turn-next", "page-turn-prev");
+    void refs.book.offsetWidth;
+    refs.book.classList.add(className);
+    window.setTimeout(function () {
+      refs.book.classList.remove(className);
+    }, 260);
   }
 
   function nextPage(manual) {
@@ -1344,7 +1357,7 @@
     closeMenu();
     closePanel();
     var url = window.location.origin + window.location.pathname + "#page=" + (state.currentPage + 1);
-    var html = "<div class=\"modal-head\"><div><h3>分享本书</h3><p>《用工的边界》企业用工合规实战案例集</p></div></div><button class=\"tool-button icon-button modal-close\" type=\"button\" data-close aria-label=\"关闭\"><svg class=\"icon\"><use href=\"#i-close\"></use></svg></button><div class=\"qr-card\" id=\"shareQr\"></div><p class=\"modal-note\">微信扫码打开，或复制链接分享给同事</p><div class=\"share-url\"><input id=\"shareUrlInput\" type=\"text\" readonly value=\"" + escapeHtml(url) + "\"><button class=\"primary-button\" type=\"button\" id=\"copyShareUrl\">复制链接</button></div>";
+    var html = "<div class=\"modal-head\"><div><h3>分享本书</h3><p>《用工的边界》从招人到离职的二十九道合规断点</p></div></div><button class=\"tool-button icon-button modal-close\" type=\"button\" data-close aria-label=\"关闭\"><svg class=\"icon\"><use href=\"#i-close\"></use></svg></button><div class=\"qr-card\" id=\"shareQr\"></div><p class=\"modal-note\">微信扫码打开，或复制链接分享给同事</p><div class=\"share-url\"><input id=\"shareUrlInput\" type=\"text\" readonly value=\"" + escapeHtml(url) + "\"><button class=\"primary-button\" type=\"button\" id=\"copyShareUrl\">复制链接</button></div>";
     if (navigator.share) {
       html += "<div style=\"margin-top:10px\"><button class=\"secondary-button\" type=\"button\" id=\"nativeShare\" style=\"width:100%\">使用系统分享</button></div>";
     }
@@ -1384,7 +1397,7 @@
     var nativeShare = document.getElementById("nativeShare");
     if (nativeShare) {
       nativeShare.addEventListener("click", function () {
-        navigator.share({ title: "《用工的边界》", text: "企业用工合规实战案例集", url: url }).catch(function () {});
+        navigator.share({ title: "《用工的边界》", text: "从招人到离职的二十九道合规断点", url: url }).catch(function () {});
       });
     }
   }
@@ -1682,7 +1695,7 @@
         ) {
           var dx = endTouch.clientX - touchStart.x;
           var dy = endTouch.clientY - touchStart.y;
-          if (Math.abs(dx) > 55 && Math.abs(dy) < 80 && Date.now() - touchStart.time < 900) {
+          if (Math.abs(dx) > 24 && Math.abs(dy) < 60 && Date.now() - touchStart.time < 700) {
             event.preventDefault();
             event.stopPropagation();
             state.tapMoved = true;

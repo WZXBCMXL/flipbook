@@ -167,6 +167,16 @@ body.mode-double #modeBtn .use-double{display:block;}
   will-change:transform;
   opacity:1;
 }
+.book.page-turn-next{animation:pageTurnNext .22s cubic-bezier(.2,.7,.3,1);}
+.book.page-turn-prev{animation:pageTurnPrev .22s cubic-bezier(.2,.7,.3,1);}
+@keyframes pageTurnNext{
+  from{opacity:.32;transform:translate3d(12px,0,0);}
+  to{opacity:1;transform:translate3d(0,0,0);}
+}
+@keyframes pageTurnPrev{
+  from{opacity:.32;transform:translate3d(-12px,0,0);}
+  to{opacity:1;transform:translate3d(0,0,0);}
+}
 .book.no-transition{transition:none;}
 .book.cover-behind{opacity:0;pointer-events:none;transform:scale(.92);}
 .stage.zoomed{cursor:grab;}
@@ -981,4 +991,5 @@ body.mode-double #modeBtn .use-double{display:block;}
 @media (prefers-reduced-motion: reduce){
   *{scroll-behavior:auto !important;}
   .book,.panel,.menu-sheet,.loading-screen,.toast,.page img.page-img{transition:none !important;}
+  .book.page-turn-next,.book.page-turn-prev{animation:none !important;}
 }

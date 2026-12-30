@@ -20,6 +20,12 @@ _after_*.png
 _v2_*.png
 _zoom_*.png
 _mobile_*.png
+_newpdf_*.png
+_case_*.png
+_slow_*.png
+_swipe_*.png
+_disabled_*.png
+_repro_*.png
 gcm-diagnose.log
 __pycache__/
 *.tmp

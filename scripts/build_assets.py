@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import fitz
 import numpy as np
-from PIL import Image, ImageFilter
+from docx import Document
+from PIL import Image
 
 
 ROOT = Path(__file__).resolve().parent.parent
-PDF_PATH = ROOT / "resource" / "用工的边界(企业劳动人事管理案例汇编).pdf"
+PDF_PATH = ROOT / "resource" / "用工的边界_精装版_插图版_修订版.pdf"
+DOCX_PATH = ROOT / "resource" / "用工的边界_精装版_插图版_修订版.docx"
 PAGES_DIR = ROOT / "pages"
 THUMBS_DIR = ROOT / "thumbs"
 MOBILE_DIR = ROOT / "pages-mobile"
@@ -23,93 +26,144 @@ MOBILE_HEIGHT = 1980
 MOBILE_MAX_SCALE = 1.2
 MOBILE_SIDE_PADDING = 0.03
 MOBILE_VERTICAL_PADDING = 0.05
-UNCROPPED_MOBILE_PAGES = {141}
 
-TOC = [
-    {"kind": "entry", "label": "导论", "title": "企业的用工风险，几乎都不在法律里", "page": 5},
-    {
-        "kind": "part",
-        "label": "第一编",
-        "title": "招人",
-        "page": 8,
-        "children": [
-            {"kind": "chapter", "num": "01", "title": "灵活用工：不打卡不签合同，为什么还是劳动关系", "page": 9},
-            {"kind": "chapter", "num": "02", "title": "劳动关系认定：法院看的三个要件和五类证据", "page": 14},
-            {"kind": "chapter", "num": "03", "title": "入职一个月：《入职须知》能不能顶劳动合同", "page": 18},
-            {"kind": "chapter", "num": "04", "title": "招聘禁区：把“不生育”写进录用条件，约定无效", "page": 23},
-        ],
-    },
-    {
-        "kind": "part",
-        "label": "第二编",
-        "title": "管人",
-        "page": 28,
-        "children": [
-            {"kind": "chapter", "num": "05", "title": "工资怎么发：转账备注两个字，赔了十几万", "page": 29},
-            {"kind": "chapter", "num": "06", "title": "员工拒领工资：不能成为不付的理由", "page": 33},
-            {"kind": "chapter", "num": "07", "title": "加班费：战场不在有没有加班，在谁掌握证据", "page": 37},
-            {"kind": "chapter", "num": "08", "title": "年休假：春节多放三天，能不能抵年假", "page": 41},
-            {"kind": "chapter", "num": "09", "title": "规章制度：两道门槛，缺一道就不可靠", "page": 45},
-        ],
-    },
-    {
-        "kind": "part",
-        "label": "第三编",
-        "title": "特殊人",
-        "page": 50,
-        "children": [
-            {"kind": "chapter", "num": "10", "title": "三期女职工：辞退时不知道她怀孕，算不算违法", "page": 51},
-            {"kind": "chapter", "num": "11", "title": "继续履行还是赔偿金：她为什么不要一万五要二十万", "page": 56},
-            {"kind": "chapter", "num": "12", "title": "老员工：工龄二十九年，赔偿金不是 2×29", "page": 60},
-            {"kind": "chapter", "num": "13", "title": "待岗：劳动关系存续，工资请求权不一定成立", "page": 65},
-            {"kind": "chapter", "num": "14", "title": "工伤认定：下班路上同等责任，照样是工伤", "page": 69},
-            {"kind": "chapter", "num": "15", "title": "工伤待遇：双赔的边界与两套鉴定标准", "page": 73},
-        ],
-    },
-    {
-        "kind": "part",
-        "label": "第四编",
-        "title": "走人",
-        "page": 78,
-        "children": [
-            {"kind": "chapter", "num": "16", "title": "解除的三道关：理由、依据、程序", "page": 79},
-            {"kind": "chapter", "num": "17", "title": "送达：登报开除为什么不算数", "page": 84},
-            {"kind": "chapter", "num": "18", "title": "解除的经济账：N、N+1、2N 怎么算", "page": 88},
-            {"kind": "chapter", "num": "19", "title": "派遣与外包：出了事，谁担责", "page": 93},
-        ],
-    },
-    {
-        "kind": "part",
-        "label": "第五编",
-        "title": "应对",
-        "page": 98,
-        "children": [
-            {"kind": "chapter", "num": "20", "title": "一裁终局：拿到裁决先看第一行字", "page": 99},
-            {"kind": "chapter", "num": "21", "title": "工伤之后 48 小时：报案、垫付、商业险", "page": 104},
-            {"kind": "chapter", "num": "22", "title": "已垫付费用的抵扣：不是赖账，是避免重复支付", "page": 109},
-            {"kind": "chapter", "num": "23", "title": "和解：八道程序与一份三方协议", "page": 113},
-            {"kind": "chapter", "num": "24", "title": "类案连锁：一个人的案子结了，另外两个人还在", "page": 117},
-        ],
-    },
-    {
-        "kind": "part",
-        "label": "附录",
-        "title": "五份工具",
-        "page": 122,
-        "children": [
-            {"kind": "appendix", "num": "附一", "title": "用工全流程合规自查表", "page": 122},
-            {"kind": "appendix", "num": "附二", "title": "关键文书要件清单", "page": 127},
-            {"kind": "appendix", "num": "附三", "title": "常用计算公式", "page": 131},
-            {"kind": "appendix", "num": "附四", "title": "案件索引", "page": 134},
-            {"kind": "appendix", "num": "附五", "title": "主要法律依据索引", "page": 135},
-        ],
-    },
-]
+BOOK_ID = "employment-boundary"
+BOOK_TITLE = "用工的边界"
+BOOK_SUBTITLE = "从招人到离职的二十九道合规断点"
+BOOK_AUTHOR = "肖燕斌"
+BOOK_PUBLISHER = "上海兰迪（天津）律师事务所"
 
 
 def save_webp(image: Image.Image, path: Path, quality: int = WEBP_QUALITY) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, "WEBP", quality=quality, method=6)
+
+
+def get_page_offset(doc: fitz.Document) -> int:
+    """Map printed page numbers shown in the TOC to PDF page numbers."""
+    for index in range(min(20, doc.page_count)):
+        text = doc[index].get_text("text")
+        if "导论" in text and "企业的用工风险" in text:
+            match = re.search(r"[\u2014-]\s*(\d+)\s*[\u2014-]", text)
+            if match:
+                return index + 1 - int(match.group(1))
+    return 6
+
+
+def build_toc(doc: fitz.Document) -> list[dict]:
+    offset = get_page_offset(doc)
+    source = Document(str(DOCX_PATH))
+    paragraphs = source.paragraphs
+    start = next(
+        (
+            index
+            for index, paragraph in enumerate(paragraphs)
+            if paragraph.text.replace("\u3000", "").strip() == "目录"
+        ),
+        None,
+    )
+    if start is None:
+        raise RuntimeError("DOCX 中没有找到目录")
+
+    items: list[dict] = []
+    current_part: dict | None = None
+    chapter_number = 0
+
+    for paragraph in paragraphs[start + 1 :]:
+        if paragraph.style.name.startswith("Heading"):
+            break
+        text = paragraph.text.strip()
+        if not text:
+            continue
+        match = re.match(r"^(.*?)\t\s*(\d+)\s*$", text)
+        if not match:
+            continue
+
+        entry_text = match.group(1).replace("\u3000", " ").strip()
+        page = int(match.group(2)) + offset
+
+        if entry_text.startswith("导论 "):
+            items.append(
+                {
+                    "kind": "entry",
+                    "label": "导论",
+                    "title": entry_text[3:].strip(),
+                    "page": page,
+                }
+            )
+            current_part = None
+            continue
+
+        part_match = re.match(r"^(第[一二三四五六七八九十]+编)\s+(.*)$", entry_text)
+        if part_match:
+            current_part = {
+                "kind": "part",
+                "label": part_match.group(1),
+                "title": part_match.group(2).strip(),
+                "page": page,
+                "children": [],
+            }
+            items.append(current_part)
+            continue
+
+        if entry_text in {"附 录", "附录"}:
+            current_part = {
+                "kind": "part",
+                "label": "附录",
+                "title": "六个案子，十六份文书",
+                "page": page,
+                "children": [],
+            }
+            items.append(current_part)
+            continue
+
+        appendix_match = re.match(r"^附录([一二三四五六七八九十]+)\s*(.*)$", entry_text)
+        if appendix_match:
+            child = {
+                "kind": "appendix",
+                "num": "附" + appendix_match.group(1),
+                "title": appendix_match.group(2).strip(),
+                "page": page,
+            }
+            if current_part:
+                current_part["children"].append(child)
+            else:
+                items.append(child)
+            continue
+
+        subentry_match = re.match(r"^([一二三四五六七八九十]+)\s+(.*)$", entry_text)
+        if subentry_match and current_part and current_part["label"] == "附录":
+            current_part["children"].append(
+                {
+                    "kind": "appendix",
+                    "num": subentry_match.group(1),
+                    "title": subentry_match.group(2).strip(),
+                    "page": page,
+                }
+            )
+            continue
+
+        chapter_number += 1
+        child = {
+            "kind": "chapter",
+            "num": f"{chapter_number:02d}",
+            "title": entry_text,
+            "page": page,
+        }
+        if current_part:
+            current_part["children"].append(child)
+        else:
+            items.append(child)
+
+    return items
+
+
+def flatten_toc(items: list[dict]) -> list[dict]:
+    flattened: list[dict] = []
+    for item in items:
+        flattened.append(item)
+        flattened.extend(item.get("children", []))
+    return flattened
 
 
 def render_pages() -> int:
@@ -130,21 +184,7 @@ def render_pages() -> int:
             image = Image.open(out).convert("RGB")
             height = round(image.height * THUMB_WIDTH / image.width)
             save_webp(image.resize((THUMB_WIDTH, height), Image.LANCZOS), thumb, quality=80)
-
-    back_cover_src = PAGES_DIR / "page-141.jpg"
-    back_cover_out = PAGES_DIR / "page-141.webp"
-    if back_cover_src.exists() and (not back_cover_out.exists() or back_cover_out.stat().st_mtime < back_cover_src.stat().st_mtime):
-        image = Image.open(back_cover_src).convert("RGB")
-        target = (1653, 2339)
-        image = image.resize(target, Image.LANCZOS)
-        image = image.filter(ImageFilter.UnsharpMask(radius=1.1, percent=110, threshold=2))
-        save_webp(image, back_cover_out)
-        thumb = THUMBS_DIR / "page-141.webp"
-        thumb_image = image.resize((THUMB_WIDTH, round(image.height * THUMB_WIDTH / image.width)), Image.LANCZOS)
-        save_webp(thumb_image, thumb, quality=80)
-        print("back cover", flush=True)
-
-    return total + 1
+    return total
 
 
 def content_bbox(image: Image.Image, side_padding_ratio: float, vertical_padding_ratio: float):
@@ -174,8 +214,6 @@ def render_mobile_pages(page_count: int) -> None:
         image = Image.open(source).convert("RGB")
         if index == 1:
             x0, y0, x1, y1 = content_bbox(image, 0.0007, 0.0007)
-        elif index in UNCROPPED_MOBILE_PAGES:
-            x0, y0, x1, y1 = 0, 0, image.width, image.height
         else:
             x0, y0, x1, y1 = content_bbox(image, MOBILE_SIDE_PADDING, MOBILE_VERTICAL_PADDING)
         cropped = image.crop((x0, y0, x1, y1))
@@ -214,39 +252,76 @@ def render_mobile_pages(page_count: int) -> None:
     )
 
 
-def write_page_links() -> None:
-    doc = fitz.open(PDF_PATH)
+def find_toc_page(doc: fitz.Document) -> int:
+    for index in range(min(20, doc.page_count)):
+        text = doc[index].get_text("text")
+        if "目\n录" in text:
+            return index
+    raise RuntimeError("PDF 中没有找到目录页")
+
+
+def write_page_links(doc: fitz.Document, toc: list[dict]) -> None:
+    toc_index = find_toc_page(doc)
+    page = doc[toc_index]
+    page_width = page.rect.width
+    page_height = page.rect.height
+    lines = []
+    for block in page.get_text("dict").get("blocks", []):
+        if block.get("type") != 0:
+            continue
+        for line in block.get("lines", []):
+            line_text = "".join(span.get("text", "") for span in line.get("spans", []))
+            if line_text.strip():
+                lines.append({"text": line_text, "rect": line["bbox"]})
+
+    def normalize_link_text(value: str) -> str:
+        return re.sub(r"[\s\u00a0\u3000]+", "", value or "")
+
     links = []
-    for index in range(doc.page_count):
-        page = doc[index]
-        width = page.rect.width
-        height = page.rect.height
-        for link in page.get_links():
-            if link.get("kind") != 4 or link.get("page") is None:
-                continue
-            rect = link["from"]
-            links.append(
-                {
-                    "page": index + 1,
-                    "x": round(rect.x0 / width, 5),
-                    "y": round(rect.y0 / height, 5),
-                    "w": round((rect.x1 - rect.x0) / width, 5),
-                    "h": round((rect.y1 - rect.y0) / height, 5),
-                    "target": int(link["page"]) + 1,
-                }
-            )
+    for item in flatten_toc(toc):
+        title = item.get("title", "").strip()
+        if not title:
+            continue
+        matches = page.search_for(title)
+        title_rect = matches[0] if matches else None
+        line_rect = title_rect
+        for line in lines:
+            rect = line["rect"]
+            line_matches = normalize_link_text(title) in normalize_link_text(line["text"])
+            if title_rect:
+                line_matches = line_matches and rect[1] - 1 <= title_rect.y0 and rect[3] + 1 >= title_rect.y1
+            else:
+                line_matches = line_matches and normalize_link_text(item.get("label", "")) in normalize_link_text(line["text"])
+            if line_matches:
+                line_rect = fitz.Rect(rect)
+                break
+        if line_rect is None:
+            continue
+        if title_rect is None:
+            title_rect = line_rect
+        links.append(
+            {
+                "page": toc_index + 1,
+                "x": round(line_rect.x0 / page_width, 5),
+                "y": round(line_rect.y0 / page_height, 5),
+                "w": round((title_rect.x1 + 3 - line_rect.x0) / page_width, 5),
+                "h": round((line_rect.y1 - line_rect.y0) / page_height, 5),
+                "target": item["page"],
+            }
+        )
+
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     (DATA_DIR / "page-links.json").write_text(
-        json.dumps({"pageCount": doc.page_count + 1, "links": links}, ensure_ascii=False, separators=(",", ":")),
+        json.dumps({"pageCount": doc.page_count, "links": links}, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
     print(f"page links: {len(links)}")
 
 
-def extract_search_index(page_count: int) -> None:
-    doc = fitz.open(PDF_PATH)
+def extract_search_index(doc: fitz.Document, toc: list[dict]) -> None:
     pages = []
-    skip_pages = {1, 2, 3, 4, 8, 28, 50, 78, 98}
+    part_pages = {item["page"] for item in toc if item.get("kind") == "part"}
+    skip_pages = set(range(1, 7)) | part_pages
     for index in range(doc.page_count):
         page = doc[index]
         width = page.rect.width
@@ -278,47 +353,41 @@ def extract_search_index(page_count: int) -> None:
                 )
         pages.append({"p": index + 1, "text": text, "lines": lines, "skip": (index + 1) in skip_pages})
 
-    pages.append(
-        {
-            "p": page_count,
-            "text": "扫码领取 全书 PDF 加 60 项用工合规自查表 关注公众号「天津肖燕斌律师」回复关键词「用工」上海兰迪（天津）律师事务所 肖燕斌律师",
-            "lines": [
-                {"t": "扫码领取", "x": 0.38, "y": 0.36, "w": 0.24, "h": 0.05, "s": 28},
-                {"t": "全书 PDF 加 60 项用工合规自查表", "x": 0.26, "y": 0.42, "w": 0.48, "h": 0.03, "s": 14},
-                {"t": "上海兰迪（天津）律师事务所 肖燕斌律师", "x": 0.26, "y": 0.86, "w": 0.48, "h": 0.02, "s": 11},
-            ],
-        }
-    )
-
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     out = DATA_DIR / "search-index.json"
     out.write_text(
-        json.dumps({"book": "employment-boundary", "pageCount": page_count, "pages": pages}, ensure_ascii=False, separators=(",", ":")),
+        json.dumps(
+            {"book": BOOK_ID, "pageCount": doc.page_count, "pages": pages},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
         encoding="utf-8",
     )
     print(f"search index: {out.stat().st_size / 1024 / 1024:.1f} MB", flush=True)
 
 
-def write_toc(page_count: int) -> None:
+def write_toc(page_count: int, toc: list[dict]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
-        "book": "employment-boundary",
-        "title": "用工的边界",
-        "subtitle": "企业用工合规实战案例集",
-        "author": "肖燕斌",
-        "publisher": "上海兰迪（天津）律师事务所",
+        "book": BOOK_ID,
+        "title": BOOK_TITLE,
+        "subtitle": BOOK_SUBTITLE,
+        "author": BOOK_AUTHOR,
+        "publisher": BOOK_PUBLISHER,
         "pageCount": page_count,
-        "toc": TOC,
+        "toc": toc,
     }
     (DATA_DIR / "toc.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def main() -> None:
+    doc = fitz.open(PDF_PATH)
+    toc = build_toc(doc)
     page_count = render_pages()
     render_mobile_pages(page_count)
-    extract_search_index(page_count)
-    write_toc(page_count)
-    write_page_links()
+    extract_search_index(doc, toc)
+    write_toc(page_count, toc)
+    write_page_links(doc, toc)
     print(f"done: {page_count} pages")
 
 
